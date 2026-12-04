@@ -103,10 +103,10 @@ function makeProduct3D(host, stage, fallback, sprite, kind) {
     tex.minFilter = THREE.LinearFilter;
     return tex;
   }
-  function meshFromRows(rows, side, width, height, depth, texture, color) {
+  function meshFromRows(rows, width, height, depth, texture, color, woodStart) {
     const frontVertices = [], frontUV = [], frontIndices = [];
     const backVertices = [], backUV = [], backIndices = [];
-    const sideVertices = [], sideIndices = [];
+    const sides = [{vertices:[],indices:[]},{vertices:[],indices:[]}];
     const xAt = x => (x/width-.5)*3.6;
     const yAt = y => (.5-y/height)*3.6;
     rows.forEach((row, n) => {
@@ -133,22 +133,25 @@ function makeProduct3D(host, stage, fallback, sprite, kind) {
     group.add(new THREE.Mesh(face(backVertices,backUV,backIndices),photo));
     for (let n=1;n<rows.length;n++) {
       const [y0,l0,r0]=rows[n-1], [y1,l1,r1]=rows[n];
+      const section = sides[y1 >= woodStart ? 1 : 0];
       for (const edge of [[l0,l1],[r0,r1]]) {
-        const [e0,e1]=edge, a=sideVertices.length/3;
-        sideVertices.push(xAt(e0),yAt(y0),depth,xAt(e0),yAt(y0),-depth,
-                          xAt(e1),yAt(y1),depth,xAt(e1),yAt(y1),-depth);
-        sideIndices.push(a,a+1,a+2,a+1,a+3,a+2);
+        const [e0,e1]=edge, a=section.vertices.length/3;
+        section.vertices.push(xAt(e0),yAt(y0),depth,xAt(e0),yAt(y0),-depth,
+                              xAt(e1),yAt(y1),depth,xAt(e1),yAt(y1),-depth);
+        section.indices.push(a,a+1,a+2,a+1,a+3,a+2);
       }
     }
-    const cap = (y,l,r) => {
-      const a=sideVertices.length/3;
-      sideVertices.push(xAt(l),yAt(y),depth,xAt(r),yAt(y),depth,
-                        xAt(l),yAt(y),-depth,xAt(r),yAt(y),-depth);
-      sideIndices.push(a,a+1,a+2,a+1,a+3,a+2);
+    const cap = (y,l,r,section) => {
+      const a=section.vertices.length/3;
+      section.vertices.push(xAt(l),yAt(y),depth,xAt(r),yAt(y),depth,
+                            xAt(l),yAt(y),-depth,xAt(r),yAt(y),-depth);
+      section.indices.push(a,a+1,a+2,a+1,a+3,a+2);
     };
-    cap(...rows[0]); cap(...rows[rows.length-1]);
-    const sideGeom = face(sideVertices,[],sideIndices);
-    group.add(new THREE.Mesh(sideGeom,new THREE.MeshPhongMaterial({color,side:THREE.DoubleSide,shininess:70})));
+    cap(...rows[0],sides[0]); cap(...rows[rows.length-1],sides[1]);
+    for (const [section, shade] of sides.map((s,i) => [s,i===0 ? color : 0xdba864])) {
+      group.add(new THREE.Mesh(face(section.vertices,[],section.indices),
+        new THREE.MeshPhongMaterial({color:shade,side:THREE.DoubleSide,shininess:45})));
+    }
     return group;
   }
   function makePop(canvas, index) {
@@ -169,53 +172,38 @@ function makeProduct3D(host, stage, fallback, sprite, kind) {
       if (bestR-bestL>6) rows.push([y,bestL,bestR]);
     }
     const colors=[0xf1e9dc,0xf5f2e9,0xdbab5e];
-    const model=meshFromRows(rows,null,w,h,.32,textureFrom(canvas),colors[index]);
-    // Wood remains a solid stick when the popsicle is viewed from behind.
-    const stick=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.72,16),
-      new THREE.MeshPhongMaterial({color:0xdba864,shininess:28}));
-    stick.position.set(-.23,-1.42,0); stick.rotation.z=-.3;
-    model.add(stick);
-    return model;
+    // The poster already contains the stick. Give that silhouette depth and wood-colored edges.
+    const woodRow=rows.find(([y,l,r]) => y>h*.7 && r-l<w*.17);
+    return meshFromRows(rows,w,h,.32,textureFrom(canvas),colors[index],woodRow ? woodRow[0] : h*.85);
   }
   function makeLemon(canvas,index) {
     const group=new THREE.Group();
     const colors=[0xffc91f,0xf82258,0x64db18];
-    const cup=new THREE.CylinderGeometry(.88,.67,2.55,48,12,false);
-    const pos=cup.getAttribute("position"), shades=[];
-    for(let n=0;n<pos.count;n++) {
-      const c=new THREE.Color(index===2 && pos.getY(n)<-.25 ? 0x078ae4 : colors[index]);
-      shades.push(c.r,c.g,c.b);
-    }
-    cup.setAttribute("color",new THREE.Float32BufferAttribute(shades,3));
-    group.add(new THREE.Mesh(cup,new THREE.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.88,shininess:120,side:THREE.DoubleSide})));
-    const glass=new THREE.Mesh(new THREE.CylinderGeometry(.9,.69,2.57,48,1,true),
-      new THREE.MeshPhongMaterial({color:0xffffff,transparent:true,opacity:.18,shininess:140,side:THREE.DoubleSide,depthWrite:false}));
-    group.add(glass);
+    // Wrap the poster's cup photo around the actual cup. Mirroring the second half
+    // keeps the same drink and logo visible as the cup turns, without a loose front panel.
+    const baseCanvas=document.createElement("canvas");baseCanvas.width=1024;baseCanvas.height=512;
+    const bctx=baseCanvas.getContext("2d");
+    const bg=bctx.createLinearGradient(0,0,0,512);
+    if(index===2){bg.addColorStop(0,"#62df27");bg.addColorStop(.65,"#33c7a8");bg.addColorStop(1,"#087be0");}
+    else {bg.addColorStop(0,index===0?"#ffe14f":"#ff587c");bg.addColorStop(1,index===0?"#ffb900":"#f1084c");}
+    bctx.fillStyle=bg;bctx.fillRect(0,0,1024,512);
+    const cropX=82,cropY=165,cropW=canvas.width-164,cropH=canvas.height-175;
+    bctx.drawImage(canvas,cropX,cropY,cropW,cropH,0,0,512,512);
+    bctx.save();bctx.translate(1024,0);bctx.scale(-1,1);
+    bctx.drawImage(canvas,cropX,cropY,cropW,cropH,0,0,512,512);bctx.restore();
+    const liveCanvas=document.createElement("canvas");liveCanvas.width=1024;liveCanvas.height=512;
+    const lctx=liveCanvas.getContext("2d");lctx.drawImage(baseCanvas,0,0);
+    const liquidTexture=textureFrom(liveCanvas);
+    const cup=new THREE.Mesh(new THREE.CylinderGeometry(.88,.67,2.55,64,1,true),
+      new THREE.MeshPhongMaterial({map:liquidTexture,shininess:115,specular:0xd6f8ff,side:THREE.FrontSide}));
+    cup.rotation.y=-Math.PI/2;group.add(cup);
     const rim=new THREE.Mesh(new THREE.TorusGeometry(.89,.055,10,48),new THREE.MeshPhongMaterial({color:0xe5faff,transparent:true,opacity:.92,shininess:120}));
     rim.rotation.x=Math.PI/2; rim.position.y=1.28; group.add(rim);
     const base=new THREE.Mesh(new THREE.TorusGeometry(.68,.035,8,48),rim.material);
     base.rotation.x=Math.PI/2; base.position.y=-1.27; group.add(base);
-    // The real poster's cup, fruit and Snow Bar logo are projected onto the curved front.
-    const decalCanvas=document.createElement("canvas");
-    decalCanvas.width=512; decalCanvas.height=700;
-    decalCanvas.getContext("2d").drawImage(canvas,42,142,canvas.width-84,canvas.height-147,0,0,512,700);
-    const decalTexture=textureFrom(decalCanvas);
-    const verts=[],uv=[],idx=[],cols=32,levels=24;
-    for(let j=0;j<=levels;j++) for(let i=0;i<=cols;i++) {
-      const u=i/cols, v=j/levels, a=(u-.5)*2.48;
-      const y=1.27-v*2.55, radius=.88-v*.21;
-      verts.push(Math.sin(a)*(radius+.025),y,Math.cos(a)*(radius+.025));
-      uv.push(u,1-v);
-    }
-    for(let j=0;j<levels;j++) for(let i=0;i<cols;i++) {
-      const a=j*(cols+1)+i,b=a+cols+1;
-      idx.push(a,b,a+1,a+1,b,b+1);
-    }
-    const decalGeom=new THREE.BufferGeometry();
-    decalGeom.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));
-    decalGeom.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
-    decalGeom.setIndex(idx);decalGeom.computeVertexNormals();
-    group.add(new THREE.Mesh(decalGeom,new THREE.MeshBasicMaterial({map:decalTexture,transparent:true,alphaTest:.07,side:THREE.DoubleSide,depthWrite:false})));
+    const surface=new THREE.Mesh(new THREE.CircleGeometry(.82,64),
+      new THREE.MeshPhongMaterial({color:colors[index],transparent:true,opacity:.88,shininess:130,side:THREE.DoubleSide}));
+    surface.rotation.x=-Math.PI/2;surface.position.y=1.24;group.add(surface);
     // A striped straw, citrus wheel and ice are separate meshes with visible depth.
     const stripeCanvas=document.createElement("canvas");stripeCanvas.width=64;stripeCanvas.height=256;
     const sctx=stripeCanvas.getContext("2d");sctx.fillStyle="#f8fbff";sctx.fillRect(0,0,64,256);
@@ -234,11 +222,33 @@ function makeProduct3D(host, stage, fallback, sprite, kind) {
     const wheel=new THREE.Mesh(new THREE.CircleGeometry(.46,32),new THREE.MeshBasicMaterial({map:textureFrom(fruitFace),side:THREE.DoubleSide}));
     wheel.position.z=.051;fruit.add(wheel);group.add(fruit);
     const iceMat=new THREE.MeshPhongMaterial({color:0xe9fbff,transparent:true,opacity:.8,shininess:120,flatShading:true});
+    const icePieces=[];
     for(let k=0;k<5;k++) {
       const ice=new THREE.Mesh(new THREE.IcosahedronGeometry(.22+(k%2)*.04,0),iceMat);
       ice.position.set(Math.cos(k*2.4)*.43,1.29+(k%2)*.1,Math.sin(k*2.4)*.4);
-      ice.rotation.set(k*.4,k*.8,k*.3);group.add(ice);
+      ice.rotation.set(k*.4,k*.8,k*.3);group.add(ice);icePieces.push(ice);
     }
+    let lastWaterFrame=0;
+    group.userData.animate=now=>{
+      if(now-lastWaterFrame<40)return;
+      lastWaterFrame=now;
+      lctx.clearRect(0,0,1024,512);lctx.drawImage(baseCanvas,0,0);
+      // Tiny rising bubbles and moving highlights live on the same wrapped cup texture.
+      for(let k=0;k<35;k++) {
+        const x=(k*197+23)%1024;
+        const y=(k*89-now*(.018+(k%5)*.004)%512+512)%512;
+        const radius=2+(k%4);
+        lctx.beginPath();lctx.arc(x,y,radius,0,Math.PI*2);
+        lctx.fillStyle="rgba(255,255,255,.08)";lctx.fill();
+        lctx.strokeStyle="rgba(255,255,255,.42)";lctx.lineWidth=1.2;lctx.stroke();
+      }
+      liquidTexture.needsUpdate=true;
+      const wave=surface.geometry.getAttribute("position");
+      for(let n=0;n<wave.count;n++) wave.setZ(n,
+        Math.sin(wave.getX(n)*5+now*.003)*.035+Math.cos(wave.getY(n)*6-now*.0025)*.025);
+      wave.needsUpdate=true;surface.geometry.computeVertexNormals();
+      icePieces.forEach((ice,k)=>ice.position.y=1.29+(k%2)*.1+Math.sin(now*.002+k)*.025);
+    };
     return group;
   }
   const img=new Image();
@@ -261,6 +271,7 @@ function makeProduct3D(host, stage, fallback, sprite, kind) {
       turntable.rotation.y=yaw+spin+changing*Math.PI*2+(!reduce?Math.sin(now/1900)*.05:0);
       turntable.rotation.x=pitch+(!reduce?Math.sin(now/2300)*.025:0);
       turntable.position.y=!reduce?Math.sin(now/1250)*.045:0;
+      if(!reduce) models.forEach(model=>{if(model.visible && model.userData.animate)model.userData.animate(now);});
       renderer.render(scene,camera);
     };
     requestAnimationFrame(frame);
