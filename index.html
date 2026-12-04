@@ -58,7 +58,7 @@ a{color:inherit}
 .nav .mnav a.cta{background:#fff;color:#1B3C8E}
 @media (max-width:640px){
   /* phones: Build a cone + Find us stay visible, everything is also in the hamburger */
-  .nav-right > ul li:nth-child(1),.nav-right > ul li:nth-child(3){display:none}
+  .nav-right > ul li:nth-child(1),.nav-right > ul li:nth-child(2),.nav-right > ul li:nth-child(4){display:none}
   .nav-right > ul a[href="#builder"]{border:2px solid rgba(255,255,255,.7)}
   .nav-right > ul a.cta{border:2px solid #fff}
   .brand span{display:none}
@@ -100,6 +100,7 @@ a{color:inherit}
 .strip .track{display:inline-flex;gap:36px;animation:slide 30s linear infinite}
 .strip i{font-style:normal;color:var(--mango)}
 @keyframes slide{to{transform:translateX(-50%)}}
+@keyframes bob{50%{transform:translateY(-6px)}}
 
 /* MENU */
 section{padding-block:80px}
@@ -141,6 +142,47 @@ body:has(.menubox[open]){overflow:hidden}
 .addon .dot{width:36px;height:36px}
 .addon em{font-style:normal;color:var(--cherry);font-weight:900}
 @media (max-width:820px){.tiers{grid-template-columns:1fr}}
+
+/* NEW DROPS: browse a single treat, with a different rhythm from the cone builder */
+.drops{background:linear-gradient(160deg,#102859 0%,#0A1430 50%,#142950 100%);overflow:hidden}
+.drops .head h2{color:#fff}
+.drop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.drop{--accent:var(--sky);background:var(--surface);border:2px solid var(--accent);border-radius:var(--r-lg);padding:26px;min-width:0;box-shadow:0 18px 40px rgba(0,0,0,.16)}
+.drop.pop-drop{--accent:var(--mango)}
+.drop.lemon-drop{--accent:var(--lime)}
+.drop-top{display:flex;align-items:start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.drop h3{font-size:clamp(1.8rem,3vw,2.5rem);color:#fff}
+.drop-tag{background:var(--accent);color:var(--bg);border-radius:999px;padding:5px 12px;font-size:.72rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+.drop-stage{position:relative;display:grid;place-items:center;isolation:isolate;height:20rem;margin:16px 0;background:radial-gradient(circle at 50% 52%,rgba(255,255,255,.15),transparent 65%);border-radius:22px;overflow:hidden}
+.drop-stage::before,.drop-stage::after{content:"✦";position:absolute;color:var(--accent);opacity:.8;font-size:2rem;top:18%;left:18%;animation:bob 3.5s ease-in-out infinite}
+.drop-stage::after{top:auto;left:auto;right:16%;bottom:16%;font-size:1.4rem;animation-delay:-1.5s}
+.pop-art{--shell:#f5e8cb;--crumb:#422b2a;position:relative;width:8.4rem;height:13.2rem;border-radius:4.1rem 4.1rem 1.3rem 1.3rem;background:var(--shell);transform:rotate(-8deg);box-shadow:inset -14px -8px 18px rgba(89,54,27,.16),inset 8px 8px 12px rgba(255,255,255,.55),0 20px 25px rgba(0,0,0,.25);transition:background .3s,transform .35s}
+.pop-art::before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(circle,var(--crumb) 0 3px,transparent 4px) 3px 6px/23px 25px,radial-gradient(circle,var(--crumb) 0 2px,transparent 3px) 11px 12px/17px 21px;opacity:var(--crumb-opacity,.75);mask-image:linear-gradient(90deg,#000,transparent 96%)}
+.pop-art::after{content:"";position:absolute;z-index:-1;left:50%;bottom:-3.5rem;transform:translateX(-50%);width:2.1rem;height:4.5rem;border-radius:0 0 .8rem .8rem;background:linear-gradient(90deg,#c48a50,#efc992 45%,#bd7d42);box-shadow:0 8px 12px rgba(0,0,0,.18)}
+.pop-art[data-flavor="vanilla"]{--crumb-opacity:0;transform:rotate(5deg)}
+.pop-art[data-flavor="biscoff"]{transform:rotate(-4deg)}
+.lemon-art{--drink-a:#ffdb43;--drink-b:#ff9d12;position:relative;width:11rem;height:14.5rem;filter:drop-shadow(0 18px 12px rgba(0,0,0,.22));transition:transform .35s}
+.lemon-art::before{content:"";position:absolute;width:4.5rem;height:4.5rem;border:10px solid #ffe86b;border-radius:50%;top:-.6rem;left:-2rem;background:radial-gradient(circle,#fff7bc 0 14%,#ffdc4d 15% 65%,#fff8bd 66%);box-shadow:0 0 0 3px #ffbe20}
+.straw{position:absolute;width:1rem;height:11rem;left:7.8rem;top:-2.9rem;transform:rotate(15deg);background:repeating-linear-gradient(155deg,#fff 0 14px,#27a9f2 15px 27px);border-radius:5px;z-index:-1}
+.lemon-art[data-flavor="red"] .straw{background:repeating-linear-gradient(155deg,#fff 0 14px,#ff2b86 15px 27px)}
+.lemon-art[data-flavor="green"] .straw{background:repeating-linear-gradient(155deg,#fff 0 14px,#9bd31f 15px 27px)}
+.glass{position:absolute;inset:0;overflow:hidden;clip-path:polygon(3% 0,97% 0,85% 100%,15% 100%);border-radius:1rem 1rem 2.5rem 2.5rem;background:linear-gradient(110deg,rgba(255,255,255,.4),rgba(255,255,255,.08) 35%,rgba(255,255,255,.28));border:4px solid rgba(225,245,255,.8)}
+.liquid{position:absolute;inset:22% 3% 2%;background:linear-gradient(180deg,var(--drink-a),var(--drink-b));clip-path:polygon(0 0,100% 0,88% 100%,12% 100%);transition:background .3s}
+.ice{position:absolute;z-index:1;width:2.5rem;height:2.5rem;left:2.2rem;top:5.5rem;transform:rotate(25deg);border:3px solid rgba(255,255,255,.6);border-radius:.5rem;background:rgba(255,255,255,.2);box-shadow:3.8rem 2.3rem 0 -2px rgba(225,250,255,.38),4.5rem -1.4rem 0 -2px rgba(225,250,255,.3)}
+.glass::after{content:"SNOW BAR";position:absolute;z-index:2;top:56%;left:12%;right:12%;padding:5px 2px;border-radius:20px;background:#fff;color:#0065bd;font-family:var(--f-display);font-size:1.15rem;text-align:center;transform:rotate(-4deg)}
+.drop-copy{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.drop-copy h4{font-family:var(--f-display);font-size:1.6rem;color:#fff;font-weight:400;margin:0}
+.drop-price{font-family:var(--f-display);font-size:1.6rem;color:var(--accent)}
+.drop-note{color:var(--muted);font-size:.9rem;font-weight:700;margin:3px 0 14px}
+.drop-options{display:flex;flex-wrap:wrap;gap:8px}
+.drop-options button{font:inherit;font-size:.88rem;font-weight:900;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer}
+.drop-options button[aria-pressed="true"]{color:var(--bg);background:var(--accent);border-color:var(--accent)}
+.drop-extras{margin-top:18px;border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:.9rem;font-weight:700}
+.drop-extras b{color:var(--ink)}
+.drop-poster{display:inline-block;margin-top:12px;color:var(--accent);font-weight:900;text-underline-offset:3px}
+@media (max-width:820px){.drop-grid{grid-template-columns:1fr}.drop-stage{height:18rem}}
+@media (max-width:380px){.drop{padding:18px}.drop-options button{font-size:.8rem;padding:7px 10px}}
+@media (prefers-reduced-motion:reduce){.drop-stage::before,.drop-stage::after{animation:none}.pop-art,.lemon-art,.liquid{transition:none}}
 
 /* BUILDER */
 .build{background:var(--surface);border-block:3px solid var(--line)}
@@ -198,6 +240,7 @@ section,header{scroll-margin-top:calc(4.25rem + env(safe-area-inset-top,0px))}
   #flavorChips .chip{justify-content:flex-start;padding:5px 7px;font-size:.72rem;white-space:normal;line-height:1.15;text-align:left;min-width:0;overflow-wrap:anywhere}
   #addonChips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
   #addonChips .chip{padding:5px 8px;font-size:.72rem;white-space:normal;line-height:1.15;text-align:left;min-width:0}
+  #addonChips .chip:last-child{grid-column:1/-1}
   .total{position:sticky;bottom:max(8px,env(safe-area-inset-bottom,0px));z-index:5;padding:10px 14px;box-shadow:0 -6px 22px rgba(10,20,48,.22);flex-wrap:nowrap;gap:10px;min-width:0}
   .total > div{flex:1 1 0;min-width:0;overflow:hidden}
   .total p{font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -324,6 +367,7 @@ footer .tag{font-family:var(--f-display);font-size:1.6rem;color:#fff}
     <div class="nav-right">
       <ul>
         <li><a href="#menu">Menu</a></li>
+        <li><a href="#drops">New drops</a></li>
         <li><a href="#builder">Build a cone</a></li>
         <li><a href="#fans">Chill Crew</a></li>
         <li><a class="cta" href="#find">Find us</a></li>
@@ -334,6 +378,7 @@ footer .tag{font-family:var(--f-display);font-size:1.6rem;color:#fff}
   <div class="mnav" id="mnav" hidden>
     <ul>
       <li><a href="#menu">Menu</a></li>
+      <li><a href="#drops">New drops</a></li>
       <li><a href="#builder">Build a cone</a></li>
       <li><a href="#fans">Chill Crew</a></li>
       <li><a class="cta" href="#find">Find us</a></li>
@@ -348,10 +393,10 @@ footer .tag{font-family:var(--f-display);font-size:1.6rem;color:#fff}
     <div>
       <p class="eyebrow"><span class="nw">Ambassador Mall</span> · <span class="nw">3rd floor</span> · <span class="nw">Open 12 PM – 8 PM</span></p>
       <h1>Ethiopia's first <span class="rain">snow cone</span> is here.</h1>
-      <p class="lede">Fluffy shaved ice, soaked in bright fruit syrups. Eight flavors, two sizes, one big chill.</p>
+      <p class="lede">Snow cones, creamy popsicles, and bright lemonades. Find your kind of chill.</p>
       <p class="am" lang="am">ስኖው ባር — Up for a Chill?</p>
       <div class="btns">
-        <a class="btn btn-pink" href="#menu">See the flavors</a>
+        <a class="btn btn-pink" href="#drops">Meet the new drops</a>
         <a class="btn btn-ghost" href="#find">Get directions</a>
       </div>
     </div>
@@ -393,12 +438,51 @@ footer .tag{font-family:var(--f-display);font-size:1.6rem;color:#fff}
       <span class="addons-label">Toppings</span>
       <div class="addon"><span class="dot" style="--c:#1F0D05"></span>Chocolate Syrup <em>+50 birr</em></div>
       <div class="addon"><span class="dot" style="--c:#F1D9A2"></span>Condensed Milk <em>+50 birr</em></div>
+      <div class="addon"><span class="dot" style="--c:#BD7B42"></span>Caramel <em>+50 birr</em></div>
     </div>
     <p class="printed"><a href="assets/menu.jpg" id="openMenu">See the printed menu →</a></p>
     <dialog class="menubox" id="menuBox" aria-label="Printed menu">
       <button class="menubox-x" id="closeMenu" type="button" aria-label="Close menu">&times;</button>
       <img src="assets/menu.jpg" alt="Snow Bar printed menu: Classic and Signature snow cones, Small and Large prices, and toppings" loading="lazy">
     </dialog>
+  </div>
+</section>
+
+<section class="drops" id="drops" aria-labelledby="drops-title">
+  <div class="wrap">
+    <div class="head">
+      <p class="eyebrow">Fresh from Snow Bar</p>
+      <h2 id="drops-title">New ways to chill</h2>
+      <p>Tap a flavor and watch your treat change. Pick your favorite for your next visit.</p>
+    </div>
+    <div class="drop-grid">
+      <article class="drop pop-drop" aria-labelledby="pop-title">
+        <div class="drop-top"><h3 id="pop-title">Creamy popsicles</h3><span class="drop-tag">New release</span></div>
+        <div class="drop-stage" role="img" aria-label="Oreo popsicle preview" id="popStage"><div class="pop-art" id="popArt" data-flavor="oreo" style="--shell:#e9e3d9;--crumb:#342625"></div></div>
+        <div class="drop-copy" aria-live="polite"><h4 id="popName">Oreo</h4><span class="drop-price">280 birr each</span></div>
+        <p class="drop-note">Choose a flavor to preview it.</p>
+        <div class="drop-options" role="group" aria-label="Popsicle flavors">
+          <button type="button" data-pop="oreo" aria-pressed="true">Oreo</button>
+          <button type="button" data-pop="vanilla" aria-pressed="false">Vanilla</button>
+          <button type="button" data-pop="biscoff" aria-pressed="false">Biscoff</button>
+        </div>
+        <p class="drop-extras"><b>Available toppings:</b> chocolate syrup, condensed milk, and caramel. Ask in store about topping prices.</p>
+        <a class="drop-poster" href="assets/popsicles-poster.webp" target="_blank" rel="noopener">See the release poster →</a>
+      </article>
+      <article class="drop lemon-drop" aria-labelledby="lemon-title">
+        <div class="drop-top"><h3 id="lemon-title">Lemonade chills</h3><span class="drop-tag">Three flavors</span></div>
+        <div class="drop-stage" role="img" aria-label="Classic Lemonade preview" id="lemonStage"><div class="lemon-art" id="lemonArt" data-flavor="classic" style="--drink-a:#ffdf50;--drink-b:#ff9d12"><span class="straw"></span><div class="glass"><span class="liquid"></span><span class="ice"></span></div></div></div>
+        <div class="drop-copy" aria-live="polite"><h4 id="lemonName">Classic Lemonade</h4><span class="drop-price" id="lemonPrice">250 birr</span></div>
+        <p class="drop-note">One standard cup. Tap to switch flavors.</p>
+        <div class="drop-options" role="group" aria-label="Lemonade flavors">
+          <button type="button" data-lemon="classic" aria-pressed="true">Classic</button>
+          <button type="button" data-lemon="red" aria-pressed="false">Red</button>
+          <button type="button" data-lemon="green" aria-pressed="false">Green</button>
+        </div>
+        <p class="drop-extras"><b>Made to refresh:</b> a bright lemonade chill in one standard cup.</p>
+        <a class="drop-poster" href="assets/lemonade-poster.webp" target="_blank" rel="noopener">See the release poster →</a>
+      </article>
+    </div>
   </div>
 </section>
 
@@ -436,6 +520,7 @@ footer .tag{font-family:var(--f-display);font-size:1.6rem;color:#fff}
         <div class="ctl"><h3>Toppings</h3><div class="chips" id="addonChips">
           <button class="chip" id="add-choc" data-addon="choc" aria-pressed="false"><span class="sw" style="--c:#1F0D05"></span>Chocolate Syrup +50</button>
           <button class="chip" id="add-milk" data-addon="milk" aria-pressed="false"><span class="sw" style="--c:#F1D9A2"></span>Condensed Milk +50</button>
+          <button class="chip" id="add-caramel" data-addon="caramel" aria-pressed="false"><span class="sw" style="--c:#BD7B42"></span>Caramel +50</button>
         </div></div>
         <div class="total" aria-live="polite">
           <div><p id="bSummary">Classic · Small</p><span class="amt" id="bTotal">150 birr</span></div>
@@ -818,7 +903,8 @@ function makeCone3D(host, opts = {}){
   }
   TOPS = {
     choc: makeTopping(0x160802, 0.03, 0.0, 0.18, 1.0),
-    milk: makeTopping(0xF4DCA6, 0.034, 1.0, 0.22, 0.92)
+    milk: makeTopping(0xF4DCA6, 0.034, 1.0, 0.22, 0.92),
+    caramel: makeTopping(0xBD7B42, 0.033, 2.0, 0.23, 0.96)
   };
   let mound = 1;
   // Pour -> spread -> sink and mix. Times in seconds since the topping was added.
@@ -1009,13 +1095,44 @@ const FLAVORS = [
   {id:"orange-burst", name:"Orange Burst", tier:"classic", c:"#FF7A1A", note:"Fresh orange"},
   {id:"strawberry-splash", name:"Strawberry Splash", tier:"classic", c:"#E8263B", note:"Sweet strawberry"},
   {id:"blue-lagoon", name:"Blue Lagoon", tier:"classic", c:"#20A9F4", note:"Sweet blueberry"},
-  {id:"tigers-blood", name:"Tiger's Blood", tier:"signature", c:"#C8102E", note:"Cherry, strawberry & a hint of coconut"},
-  {id:"tropic-thunder", name:"Tropic Thunder", tier:"signature", c:"#F7C21D", note:"Mango-led tropical mix"},
+  {id:"tigers-blood", name:"Tiger's Blood", tier:"signature", c:"#C8102E", note:"Strawberry & coconut"},
+  {id:"tropic-thunder", name:"Tropic Thunder", tier:"signature", c:"#30241C", note:"Mango & passionfruit"},
   {id:"pina-colada", name:"Piña Colada", tier:"signature", c:"#F4E3A1", note:"Pineapple & coconut"},
   {id:"melonade", name:"Melonade", tier:"signature", c:"#FF8A5B", note:"Watermelon meets lemonade"}
 ];
 const PRICE = {classic:{small:150,large:200}, signature:{small:180,large:250}};
-const ADDONS = {choc:{name:"Chocolate Syrup",price:50,c:"#1F0D05"}, milk:{name:"Condensed Milk",price:50,c:"#F1D9A2"}};
+const ADDONS = {choc:{name:"Chocolate Syrup",price:50,c:"#1F0D05"}, milk:{name:"Condensed Milk",price:50,c:"#F1D9A2"}, caramel:{name:"Caramel",price:50,c:"#BD7B42"}};
+
+// New-release explorers: one product at a time, with visual previews rather than a mix builder.
+const POPS = {
+  oreo:{name:"Oreo",shell:"#e9e3d9",crumb:"#342625"},
+  vanilla:{name:"Vanilla",shell:"#f7e2b9",crumb:"#f7e2b9"},
+  biscoff:{name:"Biscoff",shell:"#c87927",crumb:"#8c4b18"}
+};
+const LEMONADES = {
+  classic:{name:"Classic Lemonade",price:250,a:"#ffdf50",b:"#ff9d12"},
+  red:{name:"Red Lemonade",price:280,a:"#ff668d",b:"#e91055"},
+  green:{name:"Green Lemonade",price:280,a:"#9cdd26",b:"#0c9bb4"}
+};
+document.querySelectorAll("[data-pop]").forEach(button => button.addEventListener("click", () => {
+  const id = button.dataset.pop, item = POPS[id], art = document.getElementById("popArt");
+  art.dataset.flavor = id;
+  art.style.setProperty("--shell", item.shell);
+  art.style.setProperty("--crumb", item.crumb);
+  document.getElementById("popName").textContent = item.name;
+  document.getElementById("popStage").setAttribute("aria-label", item.name + " popsicle preview");
+  document.querySelectorAll("[data-pop]").forEach(b => b.setAttribute("aria-pressed", b === button));
+}));
+document.querySelectorAll("[data-lemon]").forEach(button => button.addEventListener("click", () => {
+  const id = button.dataset.lemon, item = LEMONADES[id], art = document.getElementById("lemonArt");
+  art.dataset.flavor = id;
+  art.style.setProperty("--drink-a", item.a);
+  art.style.setProperty("--drink-b", item.b);
+  document.getElementById("lemonName").textContent = item.name;
+  document.getElementById("lemonPrice").textContent = item.price + " birr";
+  document.getElementById("lemonStage").setAttribute("aria-label", item.name + " preview");
+  document.querySelectorAll("[data-lemon]").forEach(b => b.setAttribute("aria-pressed", b === button));
+}));
 
 // Menu lists
 for (const f of FLAVORS){
