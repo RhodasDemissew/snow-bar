@@ -158,8 +158,11 @@ body:has(.menubox[open]){overflow:hidden}
 .drop-stage::after{top:auto;left:auto;right:16%;bottom:16%;font-size:1.4rem;animation-delay:-1.5s}
 .product3d{position:absolute;inset:0;touch-action:pan-y;cursor:grab}
 .product3d:active{cursor:grabbing}
+.drop-stage:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .product3d canvas{display:block;width:100%!important;height:100%!important}
 .product-fallback{width:min(18rem,85%);height:min(18rem,90%);background-image:url("assets/popsicles-cutouts.webp");background-size:300% 100%;background-repeat:no-repeat;background-position:0 0;filter:drop-shadow(0 18px 16px rgba(0,0,0,.3));transform:perspective(600px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg));transition:transform .38s,opacity .25s}
+.pop-drop .product-fallback[data-index="1"]{filter:brightness(1.18) saturate(.68) drop-shadow(0 18px 16px rgba(0,0,0,.3))}
+.pop-drop .product-fallback[data-index="2"]{filter:brightness(1.12) saturate(.88) drop-shadow(0 18px 16px rgba(0,0,0,.3))}
 .lemon-drop .product-fallback{width:min(12rem,70%);height:min(18rem,90%);background-image:url("assets/lemonades-cutouts.webp")}
 .product-fallback[data-index="1"]{background-position:50% 0}
 .product-fallback[data-index="2"]{background-position:100% 0}
@@ -456,7 +459,7 @@ footer .tag{font-family:var(--f-display);font-size:1.6rem;color:#fff}
     <div class="drop-grid">
       <article class="drop pop-drop" aria-labelledby="pop-title">
         <div class="drop-top"><h3 id="pop-title">Creamy popsicles</h3><span class="drop-tag">New release</span></div>
-        <div class="drop-stage" role="img" aria-label="Oreo popsicle 3D preview" id="popStage"><div class="product3d" id="pop3d" aria-hidden="true"></div><div class="product-fallback" id="popFallback" data-index="0" aria-hidden="true"></div><span class="drag-hint">Drag to turn the treat</span></div>
+        <div class="drop-stage" role="img" tabindex="0" aria-label="Oreo popsicle 3D preview; use left and right arrows to rotate" id="popStage"><div class="product3d" id="pop3d" aria-hidden="true"></div><div class="product-fallback" id="popFallback" data-index="0" aria-hidden="true"></div><span class="drag-hint">Drag to spin the treat</span></div>
         <div class="drop-copy" aria-live="polite"><h4 id="popName">Oreo</h4><span class="drop-price">280 birr each</span></div>
         <p class="drop-note">Choose a flavor to preview it.</p>
         <div class="drop-options" role="group" aria-label="Popsicle flavors">
@@ -469,7 +472,7 @@ footer .tag{font-family:var(--f-display);font-size:1.6rem;color:#fff}
       </article>
       <article class="drop lemon-drop" aria-labelledby="lemon-title">
         <div class="drop-top"><h3 id="lemon-title">Lemonade chills</h3><span class="drop-tag">Three flavors</span></div>
-        <div class="drop-stage" role="img" aria-label="Classic Lemonade 3D preview" id="lemonStage"><div class="product3d" id="lemon3d" aria-hidden="true"></div><div class="product-fallback" id="lemonFallback" data-index="0" aria-hidden="true"></div><span class="drag-hint">Drag to turn the cup</span></div>
+        <div class="drop-stage" role="img" tabindex="0" aria-label="Classic Lemonade 3D preview; use left and right arrows to rotate" id="lemonStage"><div class="product3d" id="lemon3d" aria-hidden="true"></div><div class="product-fallback" id="lemonFallback" data-index="0" aria-hidden="true"></div><span class="drag-hint">Drag to spin the cup</span></div>
         <div class="drop-copy" aria-live="polite"><h4 id="lemonName">Classic Lemonade</h4><span class="drop-price" id="lemonPrice">250 birr</span></div>
         <p class="drop-note">One standard cup. Tap to switch flavors.</p>
         <div class="drop-options" role="group" aria-label="Lemonade flavors">
@@ -615,7 +618,8 @@ footer .tag{font-family:var(--f-display);font-size:1.6rem;color:#fff}
   </div>
 </footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="three.min.js"></script>
+<script src="product3d.js"></script>
 <script>
 /* ---------- 3D cone: cup with the logo, icy dome with flavor stripes ---------- */
 function makeCone3D(host, opts = {}){
@@ -1112,90 +1116,13 @@ const LEMONADES = {
   red:{name:"Red Lemonade",price:280,index:1},
   green:{name:"Green Lemonade",price:280,index:2}
 };
-function makeProduct3D(host, stage, fallback, sprite, kind){
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let selected = 0, textures = [], front, rear, old, group, renderer, scene, camera;
-  let switchAt = 0, dragging = false, startX = 0, startY = 0, targetY = 0, targetX = 0, turnY = 0, turnX = 0;
-  let fallbackDrag = false, fallbackX = 0, fallbackY = 0;
-  stage.addEventListener("pointerdown", e => {if(stage.classList.contains("is3d"))return;fallbackDrag=true;fallbackX=e.clientX;fallbackY=e.clientY;stage.setPointerCapture(e.pointerId);});
-  stage.addEventListener("pointermove", e => {if(!fallbackDrag)return;fallback.style.setProperty("--tilt-y",Math.max(-27,Math.min(27,(e.clientX-fallbackX)/5))+"deg");fallback.style.setProperty("--tilt-x",Math.max(-12,Math.min(12,-(e.clientY-fallbackY)/7))+"deg");});
-  const resetFallback = () => {fallbackDrag=false;fallback.style.setProperty("--tilt-y","0deg");fallback.style.setProperty("--tilt-x","0deg");};
-  stage.addEventListener("pointerup",resetFallback);stage.addEventListener("pointercancel",resetFallback);
-  const api = {set(index){
-    if (index === selected) return;
-    fallback.classList.remove("switching");
-    void fallback.offsetWidth;
-    if (!reduce) fallback.classList.add("switching");
-    fallback.dataset.index = index;
-    if (textures.length){
-      old.material.map = textures[selected]; old.material.needsUpdate = true;
-      old.material.opacity = reduce ? 0 : 1; old.visible = !reduce;
-      front.material.map = rear.material.map = textures[index];
-      front.material.needsUpdate = rear.material.needsUpdate = true;
-      front.material.opacity = reduce ? 1 : 0;
-      switchAt = performance.now();
-    }
-    selected = index;
-  }};
-  if (!window.THREE) return api;
-  try { renderer = new THREE.WebGLRenderer({antialias:true,alpha:true}); } catch(e){ return api; }
-  if (!renderer.getContext()) return api;
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
-  renderer.setClearColor(0x000000, 0);
-  host.appendChild(renderer.domElement);
-  scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(35, 1, .1, 30);
-  camera.position.z = 7.2;
-  group = new THREE.Group(); scene.add(group);
-  const dimensions = kind === "pop" ? [3.65,3.65] : [2.65,3.98];
-  const shape = new THREE.PlaneGeometry(...dimensions);
-  const mat = (opacity=1) => new THREE.MeshBasicMaterial({transparent:true,side:THREE.DoubleSide,depthWrite:false,alphaTest:.025,opacity});
-  rear = new THREE.Mesh(shape, mat(.38)); rear.position.z = -.11; rear.rotation.y = Math.PI; group.add(rear);
-  front = new THREE.Mesh(shape, mat()); front.position.z = .06; group.add(front);
-  old = new THREE.Mesh(shape, mat(0)); old.position.z = .09; old.visible = false; group.add(old);
-  const resize = () => {const w=host.clientWidth,h=host.clientHeight;if (!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);};
-  new ResizeObserver(resize).observe(host);
-  host.addEventListener("pointerdown", e => {dragging=true;startX=e.clientX;startY=e.clientY;host.setPointerCapture(e.pointerId);});
-  host.addEventListener("pointermove", e => {if (!dragging)return;targetY=Math.max(-.65,Math.min(.65,(e.clientX-startX)/180));targetX=Math.max(-.2,Math.min(.2,(e.clientY-startY)/240));});
-  const release = () => {dragging=false;targetY=targetX=0;};
-  host.addEventListener("pointerup", release); host.addEventListener("pointercancel", release);
-  host.addEventListener("webglcontextlost", e => {e.preventDefault();stage.classList.remove("is3d");});
-  const img = new Image();
-  img.onload = () => {
-    const part = img.width / 3;
-    textures = [0,1,2].map(i => {
-      const canvas = document.createElement("canvas");canvas.width=Math.round(part);canvas.height=img.height;
-      canvas.getContext("2d").drawImage(img,i*part,0,part,img.height,0,0,canvas.width,canvas.height);
-      const tex = new THREE.CanvasTexture(canvas);tex.encoding=THREE.sRGBEncoding;tex.minFilter=THREE.LinearFilter;return tex;
-    });
-    front.material.map = rear.material.map = textures[selected];
-    front.material.needsUpdate = rear.material.needsUpdate = true;
-    resize();stage.classList.add("is3d");
-    const frame = now => {
-      requestAnimationFrame(frame);
-      if (document.hidden) return;
-      const p = switchAt ? Math.min(1,(now-switchAt)/480) : 1;
-      if (old.visible){old.material.opacity=1-p;front.material.opacity=p;if(p>=1)old.visible=false;}
-      turnY += (targetY-turnY)*.12;turnX += (targetX-turnX)*.12;
-      group.rotation.y = turnY + (!reduce && p<1 ? Math.sin(p*Math.PI)*.48 : 0) + (!reduce ? Math.sin(now/1800)*.09 : 0);
-      group.rotation.x = turnX + (!reduce ? Math.sin(now/2300)*.035 : 0);
-      const bounce = !reduce && p<1 ? Math.sin(p*Math.PI)*.1 : 0;
-      group.scale.setScalar(1+bounce);
-      renderer.render(scene,camera);
-    };
-    requestAnimationFrame(frame);
-  };
-  img.onerror = () => {host.remove();};
-  img.src = sprite;
-  return api;
-}
 const popPreview = makeProduct3D(document.getElementById("pop3d"),document.getElementById("popStage"),document.getElementById("popFallback"),"assets/popsicles-cutouts.webp","pop");
 const lemonPreview = makeProduct3D(document.getElementById("lemon3d"),document.getElementById("lemonStage"),document.getElementById("lemonFallback"),"assets/lemonades-cutouts.webp","lemon");
 document.querySelectorAll("[data-pop]").forEach(button => button.addEventListener("click", () => {
   const id = button.dataset.pop, item = POPS[id];
   popPreview.set(item.index);
   document.getElementById("popName").textContent = item.name;
-  document.getElementById("popStage").setAttribute("aria-label", item.name + " popsicle 3D preview");
+  document.getElementById("popStage").setAttribute("aria-label", item.name + " popsicle 3D preview; use left and right arrows to rotate");
   document.querySelectorAll("[data-pop]").forEach(b => b.setAttribute("aria-pressed", b === button));
 }));
 document.querySelectorAll("[data-lemon]").forEach(button => button.addEventListener("click", () => {
@@ -1203,7 +1130,7 @@ document.querySelectorAll("[data-lemon]").forEach(button => button.addEventListe
   lemonPreview.set(item.index);
   document.getElementById("lemonName").textContent = item.name;
   document.getElementById("lemonPrice").textContent = item.price + " birr";
-  document.getElementById("lemonStage").setAttribute("aria-label", item.name + " 3D preview");
+  document.getElementById("lemonStage").setAttribute("aria-label", item.name + " 3D preview; use left and right arrows to rotate");
   document.querySelectorAll("[data-lemon]").forEach(b => b.setAttribute("aria-pressed", b === button));
 }));
 
