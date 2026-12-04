@@ -13,7 +13,9 @@ function makeProduct3D(host, stage, fallback, sprite, kind) {
       fallback.classList.add("switching");
     }
     if (models.length && !reduce) {
-      selected = pending;
+      selected = models.findIndex(model => model.visible);
+      if (selected < 0) selected = pending;
+      models.forEach((model,i) => model.visible = i === selected);
       pending = index;
       switchAt = performance.now();
     } else {
@@ -53,10 +55,12 @@ function makeProduct3D(host, stage, fallback, sprite, kind) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   renderer.setClearColor(0x000000, 0);
   renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1;
   host.appendChild(renderer.domElement);
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(36, 1, .1, 30);
-  camera.position.set(0, 0, kind === "pop" ? 7.6 : 7.2);
+  camera.position.set(0, kind === "lemon" ? .45 : 0, kind === "pop" ? 7.6 : 7.2);
   turntable = new THREE.Group(); scene.add(turntable);
   scene.add(new THREE.AmbientLight(0xffffff, .78));
   const key = new THREE.DirectionalLight(0xffffff, 1.25);
@@ -103,154 +107,141 @@ function makeProduct3D(host, stage, fallback, sprite, kind) {
     tex.minFilter = THREE.LinearFilter;
     return tex;
   }
-  function meshFromRows(rows, width, height, depth, texture, color, woodStart) {
-    const frontVertices = [], frontUV = [], frontIndices = [];
-    const backVertices = [], backUV = [], backIndices = [];
-    const sides = [{vertices:[],indices:[]},{vertices:[],indices:[]}];
-    const xAt = x => (x/width-.5)*3.6;
-    const yAt = y => (.5-y/height)*3.6;
-    rows.forEach((row, n) => {
-      const [y,l,r] = row, x1=xAt(l), x2=xAt(r), yy=yAt(y);
-      frontVertices.push(x1,yy,depth,x2,yy,depth);
-      backVertices.push(x1,yy,-depth,x2,yy,-depth);
-      frontUV.push(l/width,1-y/height,r/width,1-y/height);
-      backUV.push(l/width,1-y/height,r/width,1-y/height);
-      if (n) {
-        const a=(n-1)*2,b=n*2;
-        frontIndices.push(a,b,a+1,a+1,b,b+1);
-        backIndices.push(a,a+1,b,a+1,b+1,b);
+  function roundedSolid(width,height,radius,depth) {
+    const x=-width/2,y=-height/2,s=new THREE.Shape();
+    s.moveTo(x+radius,y);s.lineTo(x+width-radius,y);
+    s.quadraticCurveTo(x+width,y,x+width,y+radius);s.lineTo(x+width,y+height-radius);
+    s.quadraticCurveTo(x+width,y+height,x+width-radius,y+height);s.lineTo(x+radius,y+height);
+    s.quadraticCurveTo(x,y+height,x,y+height-radius);s.lineTo(x,y+radius);
+    s.quadraticCurveTo(x,y,x+radius,y);
+    const g=new THREE.ExtrudeGeometry(s,{depth,steps:1,bevelEnabled:true,
+      bevelThickness:.045,bevelSize:.045,bevelSegments:3,curveSegments:16});
+    g.translate(0,0,-depth/2);return g;
+  }
+  function makePop(canvas,index) {
+    const group=new THREE.Group();group.rotation.z=-.22;
+    let seed=9123+index;
+    const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+    const bodyColor=new THREE.Color([0xfff7ea,0xfffdf5,0xd5a362][index]).convertSRGBToLinear();
+    const frost=document.createElement("canvas");frost.width=64;frost.height=128;
+    const frostCtx=frost.getContext("2d");frostCtx.fillStyle="#888888";frostCtx.fillRect(0,0,64,128);
+    for(let n=0;n<1800;n++){const v=Math.floor(100+random()*90);frostCtx.fillStyle=`rgb(${v},${v},${v})`;frostCtx.fillRect(random()*64,random()*128,1,1);}
+    const bodyMat=new THREE.MeshStandardMaterial({color:bodyColor,roughness:.55,bumpMap:textureFrom(frost),bumpScale:.018});
+    const body=new THREE.Mesh(roundedSolid(1.42,2.35,.25,.42),bodyMat);
+    body.name="popsicle-body";body.position.y=.35;group.add(body);
+    const wood=document.createElement("canvas");wood.width=64;wood.height=256;
+    const ctx=wood.getContext("2d");ctx.fillStyle="#ddb67e";ctx.fillRect(0,0,64,256);
+    for(let n=0;n<45;n++){ctx.strokeStyle=n%2?"rgba(110,67,24,.14)":"rgba(255,237,194,.3)";
+      ctx.lineWidth=.7;const x=random()*64;ctx.beginPath();ctx.moveTo(x,0);ctx.bezierCurveTo(x+3,80,x-3,180,x,256);ctx.stroke();}
+    const stick=new THREE.Mesh(roundedSolid(.31,1.12,.145,.075),
+      new THREE.MeshStandardMaterial({color:0xe9c28c,map:textureFrom(wood),roughness:.85}));
+    // One closed piece extends inside the body; no photo alpha or split rows at the joint.
+    stick.name="popsicle-stick";stick.position.y=-1.2;group.add(stick);
+    if(index!==1){
+      const count=3500,crumbGeo=new THREE.IcosahedronGeometry(1,0);
+      const crumbs=new THREE.InstancedMesh(crumbGeo,new THREE.MeshStandardMaterial({roughness:.95}),count);
+      const dummy=new THREE.Object3D(),color=new THREE.Color();
+      for(let n=0;n<count;n++){
+        let x=(random()-.5)*1.37,y=(random()-.5)*2.3;
+        // Rounded corners stay within the rounded bar rather than floating past it.
+        if(Math.abs(x)>.47 && Math.abs(y)>.92){x*=.88;y*=.94;}
+        const onSide=n%6===0;
+        dummy.position.set(onSide?(n%12===0?-.735:.735):x,y+.35,onSide?(random()-.5)*.4:(n%2?-.255:.255));
+        const size=.023+random()*(index===0?.045:.034);
+        dummy.scale.set(size*(.7+random()),size*(.7+random()),size*(.5+random()));
+        dummy.rotation.set(random()*6,random()*6,random()*6);dummy.updateMatrix();crumbs.setMatrixAt(n,dummy.matrix);
+        color.set(index===0?[0x120c08,0x261711,0x39251b][n%3]:[0xa56b2e,0xc28b44,0xd7a254][n%3]);
+        color.convertSRGBToLinear();
+        crumbs.setColorAt(n,color);
       }
-    });
-    const face = (verts, uvs, indices) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position",new THREE.Float32BufferAttribute(verts,3));
-      g.setAttribute("uv",new THREE.Float32BufferAttribute(uvs,2));
-      g.setIndex(indices); g.computeVertexNormals(); return g;
-    };
-    const group = new THREE.Group();
-    const photo = new THREE.MeshPhongMaterial({map:texture,transparent:true,alphaTest:.08,side:THREE.DoubleSide,shininess:65});
-    group.add(new THREE.Mesh(face(frontVertices,frontUV,frontIndices),photo));
-    group.add(new THREE.Mesh(face(backVertices,backUV,backIndices),photo));
-    for (let n=1;n<rows.length;n++) {
-      const [y0,l0,r0]=rows[n-1], [y1,l1,r1]=rows[n];
-      const section = sides[y1 >= woodStart ? 1 : 0];
-      for (const edge of [[l0,l1],[r0,r1]]) {
-        const [e0,e1]=edge, a=section.vertices.length/3;
-        section.vertices.push(xAt(e0),yAt(y0),depth,xAt(e0),yAt(y0),-depth,
-                              xAt(e1),yAt(y1),depth,xAt(e1),yAt(y1),-depth);
-        section.indices.push(a,a+1,a+2,a+1,a+3,a+2);
-      }
-    }
-    const cap = (y,l,r,section) => {
-      const a=section.vertices.length/3;
-      section.vertices.push(xAt(l),yAt(y),depth,xAt(r),yAt(y),depth,
-                            xAt(l),yAt(y),-depth,xAt(r),yAt(y),-depth);
-      section.indices.push(a,a+1,a+2,a+1,a+3,a+2);
-    };
-    cap(...rows[0],sides[0]); cap(...rows[rows.length-1],sides[1]);
-    for (const [section, shade] of sides.map((s,i) => [s,i===0 ? color : 0xdba864])) {
-      group.add(new THREE.Mesh(face(section.vertices,[],section.indices),
-        new THREE.MeshPhongMaterial({color:shade,side:THREE.DoubleSide,shininess:45})));
+      crumbs.instanceMatrix.needsUpdate=true;crumbs.instanceColor.needsUpdate=true;group.add(crumbs);
     }
     return group;
-  }
-  function makePop(canvas, index) {
-    const ctx=canvas.getContext("2d",{willReadFrequently:true});
-    const w=canvas.width,h=canvas.height;
-    const pixels=ctx.getImageData(0,0,w,h).data, rows=[];
-    // Follow the solid product silhouette. Tiny alpha flecks do not become geometry.
-    for (let y=3;y<h-3;y+=3) {
-      let bestL=-1,bestR=-1,start=-1;
-      for (let x=0;x<=w;x++) {
-        const solid=x<w && pixels[(y*w+x)*4+3]>95;
-        if (solid && start<0) start=x;
-        if ((!solid || x===w) && start>=0) {
-          if (x-start>bestR-bestL) {bestL=start;bestR=x;}
-          start=-1;
-        }
-      }
-      if (bestR-bestL>6) rows.push([y,bestL,bestR]);
-    }
-    const colors=[0xf1e9dc,0xf5f2e9,0xdbab5e];
-    // The poster already contains the stick. Give that silhouette depth and wood-colored edges.
-    const woodRow=rows.find(([y,l,r]) => y>h*.7 && r-l<w*.17);
-    return meshFromRows(rows,w,h,.32,textureFrom(canvas),colors[index],woodRow ? woodRow[0] : h*.85);
   }
   function makeLemon(canvas,index) {
-    const group=new THREE.Group();
-    const colors=[0xffc91f,0xf82258,0x64db18];
-    // Wrap the poster's cup photo around the actual cup. Mirroring the second half
-    // keeps the same drink and logo visible as the cup turns, without a loose front panel.
-    const baseCanvas=document.createElement("canvas");baseCanvas.width=1024;baseCanvas.height=512;
-    const bctx=baseCanvas.getContext("2d");
-    const bg=bctx.createLinearGradient(0,0,0,512);
-    if(index===2){bg.addColorStop(0,"#62df27");bg.addColorStop(.65,"#33c7a8");bg.addColorStop(1,"#087be0");}
-    else {bg.addColorStop(0,index===0?"#ffe14f":"#ff587c");bg.addColorStop(1,index===0?"#ffb900":"#f1084c");}
-    bctx.fillStyle=bg;bctx.fillRect(0,0,1024,512);
-    const cropX=82,cropY=165,cropW=canvas.width-164,cropH=canvas.height-175;
-    bctx.drawImage(canvas,cropX,cropY,cropW,cropH,0,0,512,512);
-    bctx.save();bctx.translate(1024,0);bctx.scale(-1,1);
-    bctx.drawImage(canvas,cropX,cropY,cropW,cropH,0,0,512,512);bctx.restore();
-    const liveCanvas=document.createElement("canvas");liveCanvas.width=1024;liveCanvas.height=512;
-    const lctx=liveCanvas.getContext("2d");lctx.drawImage(baseCanvas,0,0);
-    const liquidTexture=textureFrom(liveCanvas);
-    const cup=new THREE.Mesh(new THREE.CylinderGeometry(.88,.67,2.55,64,1,true),
-      new THREE.MeshPhongMaterial({map:liquidTexture,shininess:115,specular:0xd6f8ff,side:THREE.FrontSide}));
-    cup.rotation.y=-Math.PI/2;group.add(cup);
-    const rim=new THREE.Mesh(new THREE.TorusGeometry(.89,.055,10,48),new THREE.MeshPhongMaterial({color:0xe5faff,transparent:true,opacity:.92,shininess:120}));
-    rim.rotation.x=Math.PI/2; rim.position.y=1.28; group.add(rim);
-    const base=new THREE.Mesh(new THREE.TorusGeometry(.68,.035,8,48),rim.material);
-    base.rotation.x=Math.PI/2; base.position.y=-1.27; group.add(base);
-    const surface=new THREE.Mesh(new THREE.CircleGeometry(.82,64),
-      new THREE.MeshPhongMaterial({color:colors[index],transparent:true,opacity:.88,shininess:130,side:THREE.DoubleSide}));
-    surface.rotation.x=-Math.PI/2;surface.position.y=1.24;group.add(surface);
-    // A striped straw, citrus wheel and ice are separate meshes with visible depth.
-    const stripeCanvas=document.createElement("canvas");stripeCanvas.width=64;stripeCanvas.height=256;
-    const sctx=stripeCanvas.getContext("2d");sctx.fillStyle="#f8fbff";sctx.fillRect(0,0,64,256);
-    sctx.strokeStyle=["#129cdb","#ee1d76","#51bf14"][index];sctx.lineWidth=30;
-    for(let k=-160;k<380;k+=70){sctx.beginPath();sctx.moveTo(0,k);sctx.lineTo(64,k+65);sctx.stroke();}
-    const straw=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,2.05,12),new THREE.MeshPhongMaterial({map:textureFrom(stripeCanvas),shininess:90}));
-    straw.position.set(.38,1.52,-.04);straw.rotation.z=-.24;group.add(straw);
-    const fruit=new THREE.Group();fruit.position.set(-.82,1.22,-.03);fruit.rotation.y=-.35;
-    const rind=new THREE.Mesh(new THREE.CylinderGeometry(.46,.46,.09,32),new THREE.MeshPhongMaterial({color:0xffc329,shininess:45}));
-    rind.rotation.x=Math.PI/2;fruit.add(rind);
-    const fruitFace=document.createElement("canvas");fruitFace.width=256;fruitFace.height=256;
-    const f=fruitFace.getContext("2d");f.fillStyle="#fff9b1";f.beginPath();f.arc(128,128,125,0,Math.PI*2);f.fill();
-    f.fillStyle="#ffcf24";f.beginPath();f.arc(128,128,108,0,Math.PI*2);f.fill();
-    f.strokeStyle="#fff4b0";f.lineWidth=6;
-    for(let k=0;k<10;k++){const a=k*Math.PI/5;f.beginPath();f.moveTo(128,128);f.lineTo(128+106*Math.cos(a),128+106*Math.sin(a));f.stroke();}
-    const wheel=new THREE.Mesh(new THREE.CircleGeometry(.46,32),new THREE.MeshBasicMaterial({map:textureFrom(fruitFace),side:THREE.DoubleSide}));
-    wheel.position.z=.051;fruit.add(wheel);group.add(fruit);
-    const iceMat=new THREE.MeshPhongMaterial({color:0xe9fbff,transparent:true,opacity:.8,shininess:120,flatShading:true});
-    const icePieces=[];
-    for(let k=0;k<5;k++) {
-      const ice=new THREE.Mesh(new THREE.IcosahedronGeometry(.22+(k%2)*.04,0),iceMat);
-      ice.position.set(Math.cos(k*2.4)*.43,1.29+(k%2)*.1,Math.sin(k*2.4)*.4);
-      ice.rotation.set(k*.4,k*.8,k*.3);group.add(ice);icePieces.push(ice);
+    const group=new THREE.Group(),colors=[0xffd638,0xfa3564,0x7ce831];
+    const reflection=new THREE.CubeTexture(Array.from({length:6},()=>{
+      const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");
+      g.fillStyle="#06101b";g.fillRect(0,0,128,128);
+      const light=g.createLinearGradient(0,0,128,0);
+      for(const [at,color] of [[0,"#06101b"],[.25,"#06101b"],[.3,"#d8f6ff"],[.34,"#06101b"],[.78,"#06101b"],[.81,"#ffffff"],[.85,"#06101b"],[1,"#06101b"]])light.addColorStop(at,color);
+      g.fillStyle=light;g.fillRect(0,0,128,128);return c;
+    }));reflection.encoding=THREE.sRGBEncoding;reflection.needsUpdate=true;
+    // A continuous vertical color gradient has no photograph edges or circumference seam.
+    const tint=document.createElement("canvas");tint.width=8;tint.height=256;
+    const ctx=tint.getContext("2d"),gradient=ctx.createLinearGradient(0,0,0,256);
+    if(index===2){gradient.addColorStop(0,"#9dec28");gradient.addColorStop(.48,"#52db65");gradient.addColorStop(.76,"#21c9b9");gradient.addColorStop(1,"#168ee5");}
+    else{gradient.addColorStop(0,index===0?"#ffe45c":"#ff668c");gradient.addColorStop(1,index===0?"#ffc629":"#ed2054");}
+    ctx.fillStyle=gradient;ctx.fillRect(0,0,8,256);
+    const liquidGeometry=new THREE.CylinderGeometry(.852,.662,2.4,80,12,true);
+    const liquidMaterial=new THREE.MeshPhongMaterial({map:textureFrom(tint),transparent:true,opacity:.7,
+      shininess:150,specular:0xffffff,envMap:reflection,combine:THREE.AddOperation,reflectivity:.2,side:THREE.FrontSide,depthWrite:false});
+    const liquid=new THREE.Mesh(liquidGeometry,liquidMaterial);liquid.position.y=-.04;liquid.renderOrder=2;
+    liquid.name="continuous-liquid";group.add(liquid);
+    const liquidBack=new THREE.Mesh(liquidGeometry,liquidMaterial.clone());
+    liquidBack.material.side=THREE.BackSide;liquidBack.material.opacity=.3;liquidBack.position.y=-.04;liquidBack.renderOrder=0;group.add(liquidBack);
+    const glassMat=new THREE.MeshPhongMaterial({color:0xe6faff,transparent:true,opacity:.09,shininess:180,
+      specular:0xffffff,envMap:reflection,combine:THREE.AddOperation,reflectivity:.55,side:THREE.FrontSide,depthWrite:false});
+    const glass=new THREE.Mesh(new THREE.CylinderGeometry(.9,.69,2.57,80,1,true),glassMat);
+    glass.renderOrder=3;group.add(glass);
+    const rimMat=new THREE.MeshPhongMaterial({color:0xf0fcff,transparent:true,opacity:.48,shininess:160});
+    for(const [radius,y] of [[.9,1.28],[.69,-1.28]]){
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(radius,.028,10,80),rimMat);
+      ring.rotation.x=Math.PI/2;ring.position.y=y;ring.renderOrder=3;group.add(ring);
     }
-    let lastWaterFrame=0;
+    const surface=new THREE.Mesh(new THREE.CircleGeometry(.852,80),
+      new THREE.MeshPhongMaterial({color:colors[index],transparent:true,opacity:.65,shininess:180,side:THREE.DoubleSide,depthWrite:false}));
+    surface.rotation.x=-Math.PI/2;surface.position.y=1.16;surface.renderOrder=2;group.add(surface);
+    // The same circular logo asset and cylindrical sticker treatment as the cone, once on the front.
+    const labelCanvas=document.createElement("canvas");labelCanvas.width=1024;labelCanvas.height=512;
+    const labelTex=textureFrom(labelCanvas),logo=new Image();
+    logo.onload=()=>{const g=labelCanvas.getContext("2d");g.clearRect(0,0,1024,512);
+      g.save();g.beginPath();g.ellipse(512,260,88,88,0,0,Math.PI*2);g.clip();
+      g.drawImage(logo,424,172,176,176);g.restore();labelTex.needsUpdate=true;};
+    logo.src="assets/logo.jpg";
+    const label=new THREE.Mesh(new THREE.CylinderGeometry(.905,.695,2.57,80,1,true,Math.PI,Math.PI*2),
+      new THREE.MeshStandardMaterial({map:labelTex,transparent:true,alphaTest:.35,roughness:.4,side:THREE.FrontSide,toneMapped:false}));
+    label.name="front-cone-sticker";label.renderOrder=4;group.add(label);
+    const stripe=document.createElement("canvas");stripe.width=64;stripe.height=256;
+    const s=stripe.getContext("2d");s.fillStyle="#ffffff";s.fillRect(0,0,64,256);
+    s.strokeStyle=["#129cdb","#ee1d76","#51bf14"][index];s.lineWidth=30;
+    for(let k=-160;k<380;k+=70){s.beginPath();s.moveTo(0,k);s.lineTo(64,k+65);s.stroke();}
+    const straw=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,2.05,16),new THREE.MeshPhongMaterial({map:textureFrom(stripe),shininess:80}));
+    straw.position.set(.36,1.5,-.08);straw.rotation.z=-.24;group.add(straw);
+    const fruit=new THREE.Group();fruit.position.set(-.72,1.27,-.12);fruit.rotation.y=-.3;
+    const rind=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.08,48),new THREE.MeshPhongMaterial({color:0xffcf2b}));
+    rind.rotation.x=Math.PI/2;fruit.add(rind);
+    const citrus=document.createElement("canvas");citrus.width=citrus.height=256;const f=citrus.getContext("2d");
+    f.fillStyle="#fff8ba";f.beginPath();f.arc(128,128,126,0,Math.PI*2);f.fill();
+    f.fillStyle="#ffd32d";f.beginPath();f.arc(128,128,108,0,Math.PI*2);f.fill();f.strokeStyle="#fff7bc";f.lineWidth=5;
+    for(let n=0;n<10;n++){const a=n*Math.PI/5;f.beginPath();f.moveTo(128,128);f.lineTo(128+106*Math.cos(a),128+106*Math.sin(a));f.stroke();}
+    for(const direction of [-1,1]){const face=new THREE.Mesh(new THREE.CircleGeometry(.43,48),new THREE.MeshBasicMaterial({map:textureFrom(citrus)}));
+      face.position.z=direction*.045;if(direction===-1)face.rotation.y=Math.PI;fruit.add(face);}
+    group.add(fruit);
+    const icePieces=[],iceMat=new THREE.MeshPhongMaterial({color:0xeeffff,transparent:true,opacity:.36,shininess:180,depthWrite:false});
+    for(let k=0;k<6;k++){const ice=new THREE.Mesh(new THREE.IcosahedronGeometry(.18+(k%2)*.03,1),iceMat);
+      ice.position.set(Math.cos(k*2.4)*.43,1.18+(k%2)*.04,Math.sin(k*2.4)*.4);
+      ice.rotation.set(k*.4,k*.8,k*.3);ice.renderOrder=3;group.add(ice);icePieces.push(ice);}
+    const bubbles=[],bubbleGeo=new THREE.SphereGeometry(1,8,6);
+    const bubbleMat=new THREE.MeshPhongMaterial({color:0xeaffff,transparent:true,opacity:.5,shininess:150,depthWrite:false});
+    for(let k=0;k<40;k++){const bubble=new THREE.Mesh(bubbleGeo,bubbleMat);
+      bubble.scale.setScalar(.012+(k%5)*.005);bubble.renderOrder=1;group.add(bubble);bubbles.push(bubble);}
+    const wave=(x,z,t)=>Math.sin(x*5+t*.0025)*.022+Math.cos(z*5-t*.002)*.018;
     group.userData.animate=now=>{
-      if(now-lastWaterFrame<40)return;
-      lastWaterFrame=now;
-      lctx.clearRect(0,0,1024,512);lctx.drawImage(baseCanvas,0,0);
-      // Tiny rising bubbles and moving highlights live on the same wrapped cup texture.
-      for(let k=0;k<35;k++) {
-        const x=(k*197+23)%1024;
-        const y=(k*89-now*(.018+(k%5)*.004)%512+512)%512;
-        const radius=2+(k%4);
-        lctx.beginPath();lctx.arc(x,y,radius,0,Math.PI*2);
-        lctx.fillStyle="rgba(255,255,255,.08)";lctx.fill();
-        lctx.strokeStyle="rgba(255,255,255,.42)";lctx.lineWidth=1.2;lctx.stroke();
-      }
-      liquidTexture.needsUpdate=true;
-      const wave=surface.geometry.getAttribute("position");
-      for(let n=0;n<wave.count;n++) wave.setZ(n,
-        Math.sin(wave.getX(n)*5+now*.003)*.035+Math.cos(wave.getY(n)*6-now*.0025)*.025);
-      wave.needsUpdate=true;surface.geometry.computeVertexNormals();
-      icePieces.forEach((ice,k)=>ice.position.y=1.29+(k%2)*.1+Math.sin(now*.002+k)*.025);
+      const p=surface.geometry.getAttribute("position");
+      for(let n=0;n<p.count;n++)p.setZ(n,wave(p.getX(n),-p.getY(n),now));
+      p.needsUpdate=true;surface.geometry.computeVertexNormals();
+      const side=liquidGeometry.getAttribute("position");
+      for(let n=0;n<side.count;n++){if(side.getY(n)>1.1)side.setY(n,1.2+wave(side.getX(n),side.getZ(n),now));}
+      side.needsUpdate=true;liquidGeometry.computeVertexNormals();
+      icePieces.forEach((ice,k)=>ice.position.y=1.18+(k%2)*.04+wave(ice.position.x,ice.position.z,now));
+      bubbles.forEach((bubble,k)=>{const angle=k*2.399,rad=.25+(k%4)*.085;
+        bubble.position.set(Math.cos(angle)*rad+Math.sin(now*.001+k)*.015,-1.15+((k*.173+now*(.00014+(k%3)*.00003))%2.25),Math.sin(angle)*rad);});
     };
+    group.userData.animate(0);
     return group;
   }
+
   const img=new Image();
   img.onload=()=>{
     for(let i=0;i<3;i++) {
@@ -265,7 +256,7 @@ function makeProduct3D(host, stage, fallback, sprite, kind) {
       if(switchAt) {
         const p=Math.min(1,(now-switchAt)/650);
         changing=p*p*(3-2*p);
-        if(p>=.5){models[selected].visible=false;models[pending].visible=true;}
+        if(p>=.5){models.forEach((model,i)=>model.visible=i===pending);}
         if(p>=1){selected=pending;spin+=Math.PI*2;switchAt=0;changing=0;}
       }
       turntable.rotation.y=yaw+spin+changing*Math.PI*2+(!reduce?Math.sin(now/1900)*.05:0);
