@@ -56,9 +56,9 @@ a{color:inherit}
 .nav .mnav a::after{content:"→";font-family:var(--f-body);font-weight:900}
 .nav .mnav a:active{background:rgba(255,255,255,.3)}
 .nav .mnav a.cta{background:#fff;color:#1B3C8E}
-@media (max-width:640px){
-  /* phones: Build a cone + Find us stay visible, everything is also in the hamburger */
-  .nav-right > ul li:nth-child(1),.nav-right > ul li:nth-child(2),.nav-right > ul li:nth-child(4){display:none}
+@media (max-width:840px){
+  /* phones and small tablets: Build a cone + Find us stay visible, everything is also in the hamburger */
+  .nav-right > ul li:nth-child(1),.nav-right > ul li:nth-child(2),.nav-right > ul li:nth-child(4),.nav-right > ul li:nth-child(5){display:none}
   .nav-right > ul a[href="#builder"]{border:2px solid rgba(255,255,255,.7)}
   .nav-right > ul a.cta{border:2px solid #fff}
   .brand span{display:none}
@@ -74,7 +74,7 @@ a{color:inherit}
   .burger[aria-expanded="true"] span:nth-child(1),.burger[aria-expanded="true"] span:nth-child(3){top:17.75px}
   .brand img{width:2.5rem;height:2.5rem}
 }
-@media (min-width:641px){.mnav{display:none!important}}
+@media (min-width:841px){.mnav{display:none!important}}
 @media (max-width:350px){.nav-right > ul a{padding:7px 9px;font-size:.84rem}}
 
 /* HERO */
@@ -336,6 +336,17 @@ footer .tag{font-family:var(--f-display);font-size:1.6rem;color:#fff}
 /* Small phones */
 @media (max-width:360px){.hero h1{font-size:2.4rem}.btn{padding:13px 20px}.total .amt{font-size:1.3rem}.place{padding:26px}.place h3{font-size:2rem}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+/* SNOW STACK promo */
+.stackers .wrap{display:grid;grid-template-columns:minmax(0,15rem) minmax(0,30rem);justify-content:center;align-items:center;gap:clamp(28px,7vw,96px)}
+.stackers .stack{display:block;width:100%;height:auto}
+.stackers h2{font-size:clamp(2.2rem,5vw,3.4rem);color:var(--navy)}
+.stackers p{margin-top:14px;color:var(--muted);max-width:44ch}
+.stackers ol{list-style:none;margin:22px 0 0;padding:0;max-width:24rem}
+.stackers li{display:flex;gap:14px;padding:9px 0;border-bottom:2px solid var(--line);font-weight:800}
+.stackers li span{flex:1;overflow-wrap:anywhere}
+.stackers li b{font-family:var(--f-display);font-weight:400;font-size:1.25rem;line-height:1.3;color:var(--mango)}
+.stackers .btn{margin-top:28px}
+@media (max-width:640px){.stackers .wrap{grid-template-columns:1fr;text-align:center}.stackers .stack{width:min(11rem,48vw);margin:0 auto}.stackers p,.stackers ol{margin-inline:auto}.stackers li{text-align:left}}
 </style>
 <meta name="theme-color" content="#20A9F4">
 <link rel="icon" type="image/png" href="/assets/favicon.png">
@@ -370,6 +381,7 @@ footer .tag{font-family:var(--f-display);font-size:1.6rem;color:#fff}
         <li><a href="#menu">Menu</a></li>
         <li><a href="#drops">New drops</a></li>
         <li><a href="#builder">Build a cone</a></li>
+        <li><a href="/play">Play to win</a></li>
         <li><a href="#fans">Chill Crew</a></li>
         <li><a class="cta" href="#find">Find us</a></li>
       </ul>
@@ -381,6 +393,7 @@ footer .tag{font-family:var(--f-display);font-size:1.6rem;color:#fff}
       <li><a href="#menu">Menu</a></li>
       <li><a href="#drops">New drops</a></li>
       <li><a href="#builder">Build a cone</a></li>
+      <li><a href="/play">Play to win</a></li>
       <li><a href="#fans">Chill Crew</a></li>
       <li><a class="cta" href="#find">Find us</a></li>
     </ul>
@@ -483,6 +496,18 @@ footer .tag{font-family:var(--f-display);font-size:1.6rem;color:#fff}
         <p class="drop-extras"><b>Made to refresh:</b> a bright lemonade chill in one standard cup.</p>
         <a class="drop-poster" href="assets/lemonade-poster.webp" data-menu-poster data-poster-alt="Snow Bar lemonade menu: Classic Lemonade 250 birr, Red Lemonade 280 birr, Green Lemonade 280 birr">See the lemonade menu →</a>
       </article>
+    </div>
+  </div>
+</section>
+
+<section class="stackers" id="play" aria-labelledby="play-title">
+  <div class="wrap">
+    <svg class="stack" viewBox="0 0 220 380" aria-hidden="true"><path d="M20 260V240q6.9 -8 13.8 0q6.9 -8 13.8 0q6.9 -8 13.8 0q6.9 -8 13.8 0q6.9 -8 13.8 0q6.9 -8 13.8 0q6.9 -8 13.8 0q6.9 -8 13.8 0q6.9 -8 13.8 0q6.9 -8 13.8 0q6.9 -8 13.8 0q6.9 -8 13.8 0q6.9 -8 13.8 0V260Z" fill="#FFAA00"/><path d="M24 236V216q7.1 -8 14.2 0q7.1 -8 14.2 0q7.1 -8 14.2 0q7.1 -8 14.2 0q7.1 -8 14.2 0q7.1 -8 14.2 0q7.1 -8 14.2 0q7.1 -8 14.2 0q7.1 -8 14.2 0q7.1 -8 14.2 0q7.1 -8 14.2 0q7.1 -8 14.2 0V236Z" fill="#20A9F4"/><path d="M33 212V192q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0V212Z" fill="#E8263B"/><path d="M28 188V168q7.3 -8 14.6 0q7.3 -8 14.6 0q7.3 -8 14.6 0q7.3 -8 14.6 0q7.3 -8 14.6 0q7.3 -8 14.6 0q7.3 -8 14.6 0q7.3 -8 14.6 0q7.3 -8 14.6 0q7.3 -8 14.6 0V188Z" fill="#FF8A5B"/><path d="M40 164V144q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0q6.8 -8 13.6 0V164Z" fill="#F4E3A1"/><path d="M46 140V120q7.4 -8 14.9 0q7.4 -8 14.9 0q7.4 -8 14.9 0q7.4 -8 14.9 0q7.4 -8 14.9 0q7.4 -8 14.9 0q7.4 -8 14.9 0V140Z" fill="#FF7A1A"/><path d="M44 116V96q6.6 -8 13.1 0q6.6 -8 13.1 0q6.6 -8 13.1 0q6.6 -8 13.1 0q6.6 -8 13.1 0q6.6 -8 13.1 0q6.6 -8 13.1 0V116Z" fill="#C8102E"/><path d="M58 92V72q6.6 -8 13.2 0q6.6 -8 13.2 0q6.6 -8 13.2 0q6.6 -8 13.2 0q6.6 -8 13.2 0V92Z" fill="#20A9F4"/><path d="M66 68V48q7.3 -8 14.7 0q7.3 -8 14.7 0q7.3 -8 14.7 0V68Z" fill="#FFAA00"/><path d="M20 262H200L178 372H42Z" fill="#fff"/><rect x="14" y="256" width="192" height="12" rx="6" fill="#20A9F4"/><g clip-path="url(#stackLogo)"><image href="assets/logo.jpg" x="70" y="278" width="80" height="80"/></g><clipPath id="stackLogo"><circle cx="110" cy="318" r="39"/></clipPath></svg>
+    <div>
+      <h2 id="play-title">Stack the most snow, eat for free</h2>
+      <p>Drop scoop after scoop in Snow Stack and climb past our 3rd floor. The top 3 players every week win a free treat.</p>
+      <ol id="stackTop" aria-label="This week's top 3" hidden></ol>
+      <a class="btn btn-pink" href="/play">Play Snow Stack</a>
     </div>
   </div>
 </section>
@@ -1204,7 +1229,7 @@ function render(){
   panel.addEventListener("click", e => { if (e.target.closest("a")) set(false); });
   document.addEventListener("click", e => { if (!panel.hidden && !e.target.closest(".nav")) set(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && !panel.hidden){ set(false); btn.focus(); } });
-  addEventListener("resize", () => { if (innerWidth > 640) set(false); });
+  addEventListener("resize", () => { if (innerWidth > 840) set(false); });
 })();
 
 // Fan photo slider: one photo at a time; click/tap, arrows, dots, swipe or arrow keys
@@ -1341,6 +1366,18 @@ render();
     ctx.globalAlpha = 1;
   })(0);
 })();
+
+// This week's Snow Stack top 3. The section works without it, so failures stay quiet.
+fetch("/api/leaderboard").then(r => r.ok ? r.json() : null).then(data => {
+  if (!data?.top.length) return;
+  const list = document.getElementById("stackTop");
+  for (const p of data.top.slice(0, 3)){
+    const li = document.createElement("li"), rank = document.createElement("b"), name = document.createElement("span"), score = document.createElement("b");
+    rank.textContent = p.rank; name.textContent = p.nickname; score.textContent = p.score.toLocaleString("en");
+    li.append(rank, name, score); list.append(li);
+  }
+  list.hidden = false;
+}).catch(() => {});
 </script>
 </body>
 </html>
