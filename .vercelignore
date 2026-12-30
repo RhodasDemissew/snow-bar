@@ -2,3 +2,10 @@ assets/menu-board.jpg
 assets/menu-card.jpg
 .env*
 .vercel
+.claude
+.data
+node_modules
+scripts
+test
+db
+.playwright-mcp

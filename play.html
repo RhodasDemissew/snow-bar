@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Snow Stack | Snow Bar Addis</title>
+<meta name="description" content="Stack scoops of shaved ice as high as you can. The top 3 players each week win a free treat at Snow Bar Addis.">
+<meta name="theme-color" content="#20A9F4">
+<link rel="icon" type="image/png" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800;900&display=swap">
+<link rel="stylesheet" href="/game/game.css">
+</head>
+<body>
+<nav class="nav" aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/logo.jpg" alt=""><span>Snow Bar</span></a>
+    <a class="back" href="/#menu">See the menu</a>
+  </div>
+  <svg class="drip" viewBox="0 0 1200 22" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H1200V6C1170 6 1165 20 1150 20S1130 6 1100 6 1010 4 990 4 975 16 960 16 945 4 920 4 800 6 780 6 768 22 752 22 736 6 700 6 560 4 540 4 530 14 518 14 506 4 480 4 340 6 320 6 310 19 296 19 282 6 250 6 120 4 100 4 92 13 82 13 72 4 50 4 0 6 0 6Z"/></svg>
+</nav>
+
+<main class="wrap layout">
+  <section class="stage" id="stage" aria-label="Snow Stack game">
+    <canvas id="game" tabindex="0" role="img" aria-label="A tower of shaved ice. Press Space to drop the sliding scoop."></canvas>
+
+    <div class="hud" id="hud" hidden>
+      <p class="score"><span class="sr">Score </span><b id="score">0</b></p>
+      <div class="hud-right">
+        <p class="floor"><small>Floor</small><b id="floor">0</b></p>
+        <button class="round" id="pauseBtn" type="button" aria-label="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+        </button>
+      </div>
+    </div>
+    <p class="now" id="now" hidden><i id="nowDot"></i><span id="nowName"></span><b id="nowDouble" hidden>double points</b></p>
+    <p class="banner" id="banner" hidden>3rd floor!<span>You've reached Snow Bar. +50</span></p>
+
+    <div class="sheet" id="startSheet">
+      <h1>Snow Stack</h1>
+      <p>Tap to drop each scoop. Whatever hangs over the edge falls off. How high can you go?</p>
+      <button class="btn btn-pink" id="playBtn" type="button">Play</button>
+      <p class="notice" id="notice" role="status"></p>
+      <a class="link jump" href="#leaderboard">See the leaderboard</a>
+    </div>
+    <div class="sheet" id="pauseSheet" hidden>
+      <h2>Paused</h2>
+      <button class="btn btn-pink" id="resumeBtn" type="button">Keep stacking</button>
+      <button class="link" id="quitBtn" type="button">End this run</button>
+    </div>
+    <div class="sheet" id="overSheet" hidden>
+      <p class="ending" id="ending"></p>
+      <p class="final" id="final">0</p>
+      <p id="summary"></p>
+      <p class="notice" id="saveNote" role="status"></p>
+      <a class="btn btn-telegram" id="saveBtn" href="/api/auth/login" hidden>Save with Telegram</a>
+      <button class="btn btn-telegram" id="retryBtn" type="button" hidden>Try saving again</button>
+      <button class="btn btn-pink" id="againBtn" type="button">Play again</button>
+      <a class="link jump" href="#leaderboard">See the leaderboard</a>
+    </div>
+    <button class="round sound" id="soundBtn" type="button" aria-pressed="false" aria-label="Sound">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="waves" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/><path class="mute" d="m16 9.5 5 5m0-5-5 5"/></svg>
+    </button>
+    <p class="sr" id="live" aria-live="polite"></p>
+  </section>
+
+  <aside class="guide">
+    <div id="tickets"></div>
+
+    <section id="leaderboard" aria-labelledby="boardTitle">
+      <h2 id="boardTitle">This week's top stackers</h2>
+      <p class="quiet" id="countdown"></p>
+      <ol class="board" id="board"></ol>
+      <p id="boardEmpty" hidden>Nobody's on the board yet. Play a run and take 1st place.</p>
+      <p id="boardError" hidden>The leaderboard didn't load. You can still play, and it will try again in a minute.</p>
+      <p class="quiet" id="lastWinners" hidden></p>
+      <div class="account">
+        <div id="signedOut" hidden>
+          <a class="btn btn-telegram" href="/api/auth/login">Sign in with Telegram</a>
+          <p class="quiet">Your phone number stays private. We only use it to find you if you win.</p>
+        </div>
+        <div id="signedIn" hidden>
+          <p>Playing as <b id="playerName"></b></p>
+          <button class="link" id="renameBtn" type="button">Change name</button>
+          <button class="link" id="signOutBtn" type="button">Sign out</button>
+          <a class="link" id="staffLink" href="/staff" hidden>Staff page</a>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="prizesTitle">
+      <h2 id="prizesTitle">Free treats for the top 3</h2>
+      <dl>
+        <div><dt>Any one item on the menu, with toppings</dt><dd>1st</dd></div>
+        <div><dt>Any one item on the menu</dt><dd>2nd</dd></div>
+        <div><dt>A popsicle or a Small snow cone</dt><dd>3rd</dd></div>
+      </dl>
+    </section>
+
+    <section aria-labelledby="howTitle">
+      <h2 id="howTitle">How to climb</h2>
+      <dl>
+        <div><dt>Land a scoop</dt><dd>10</dd></div>
+        <div><dt>Land it perfectly<span>Each perfect in a row adds 5 more, up to 45</span></dt><dd>20</dd></div>
+        <div><dt>Land a Signature flavor<span>They slide faster</span></dt><dd>Double</dd></div>
+        <div><dt>Reach Snow Bar on the 3rd floor<span>That's 15 scoops up</span></dt><dd>+50</dd></div>
+      </dl>
+      <p class="tip">Five perfect drops in a row make your scoop wider again.</p>
+      <p class="quiet keys">On a keyboard, press Space to drop and P to pause.</p>
+    </section>
+
+    <details class="rules">
+      <summary>Rules and privacy</summary>
+      <ul>
+        <li>Each week runs from Monday to Sunday midnight, Addis time. Your best run counts. If scores tie, whoever got there first ranks higher.</li>
+        <li>Snow Bar checks the top runs before confirming winners. We message winners on Telegram and show their prize code on this page.</li>
+        <li>Collect your prize at our counter in Ambassador Mall by the date on your code.</li>
+        <li>After you win, you can keep playing, but your next chance at a prize comes two weeks later.</li>
+        <li>Snow Bar staff can't win. Runs played by a program, or by anyone but you, don't count.</li>
+        <li>We keep your Telegram ID, phone number, nickname and runs. Your phone number is stored encrypted, only staff can see it, and we never sell or share it. Only your nickname and score are public.</li>
+        <li>If you delete your account, all of that goes. We only keep a scrambled record of blocks and recent wins, so nobody can skip the wait by signing up again.</li>
+      </ul>
+      <button class="link" id="deleteBtn" type="button" hidden>Delete my account</button>
+    </details>
+  </aside>
+
+  <dialog id="nameDialog" aria-labelledby="nameTitle">
+    <form id="nameForm">
+      <h2 id="nameTitle">Pick your leaderboard name</h2>
+      <label for="nameInput">Everyone can see this name</label>
+      <input id="nameInput" maxlength="16" minlength="2" required autocomplete="nickname">
+      <p class="error" id="nameError" role="alert"></p>
+      <button class="btn btn-pink" id="nameSave">Save name</button>
+      <button class="link" id="nameCancel" type="button">Not now</button>
+    </form>
+  </dialog>
+</main>
+<script type="module" src="/game/play.js"></script>
+</body>
+</html>
