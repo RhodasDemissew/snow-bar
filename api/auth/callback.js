@@ -16,11 +16,9 @@ export default route({
     try { who = await whoSignedIn(code, verifier); } catch (e) { console.warn("Sign-in refused:", e.message); return end("signin-failed"); }
     if (!who.phone) return end("phone-needed");
 
-    const { playerId, cookie } = await signIn(who), guest = getCookie(request, "sb_guest");
+    const guest = getCookie(request, "sb_guest"), guestHash = guest && hashToken(guest), cookie = await signIn(who, guestHash);
     if (!guest) return end("signed-in", [cookie]);
-    // hand over what they played before signing in
-    await sql`update runs set player_id = ${playerId}, guest_hash = null
-      where guest_hash = ${hashToken(guest)} and player_id is null and started_at > ${new Date(Date.now() - 86_400_000).toISOString()}::timestamptz`;
-    return end("signed-in", [cookie, clearCookie("sb_guest")]);
+    const [dropped] = await sql`select 1 from runs where guest_hash = ${guestHash} limit 1`;      // runs that weren't kept, so say so
+    return end(dropped ? "signed-in-late" : "signed-in", [cookie, clearCookie("sb_guest")]);
   }
 });
