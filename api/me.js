@@ -1,19 +1,20 @@
+import { DAILY, runsLeft } from "./_lib/allowance.js";
 import { sql } from "./_lib/db.js";
-import { clearCookie, json, readJson, Refuse, route } from "./_lib/http.js";
+import { clearCookie, getCookie, json, readJson, Refuse, route } from "./_lib/http.js";
 import { limit } from "./_lib/limits.js";
 import { cleanNickname } from "./_lib/names.js";
-import { currentPlayer, isStaff, requirePlayer } from "./_lib/players.js";
+import { currentPlayer, hashToken, isStaff, rememberLeaving, requirePlayer } from "./_lib/players.js";
 import { PRIZES } from "./_lib/prizes.js";
 import { standing } from "./_lib/ranking.js";
 import { claimBy, weekOf } from "./_lib/weeks.js";
 
 export default route({
   async GET(request) {
-    const p = await currentPlayer(request);
-    if (!p) return json({ player: null });
+    const p = await currentPlayer(request), guest = p ? null : getCookie(request, "sb_guest"), runs = { left: await runsLeft(p, guest && hashToken(guest)), of: DAILY };
+    if (!p) return json({ player: null, runs });
     const won = await sql`select * from winners where player_id = ${p.id} and cancelled_at is null and confirmed_at > ${new Date(Date.now() - 35 * 86_400_000).toISOString()}::timestamptz order by week desc`;
     return json({
-      player: { nickname: p.nickname, named: p.named, staff: isStaff(p), hidden: p.hidden },
+      runs, player: { nickname: p.nickname, named: p.named, staff: isStaff(p), hidden: p.hidden },
       week: await standing(p.id, weekOf(new Date())),
       prizes: won.map(w => ({ week: w.week, place: w.place, prize: PRIZES[w.place], code: w.code, given: Boolean(w.given_at), claimBy: claimBy(new Date(w.confirmed_at)).toISOString() }))
     });
@@ -33,6 +34,7 @@ export default route({
   async DELETE(request) {
     const p = await requirePlayer(request);
     await sql`update winners set cancelled_at = ${new Date().toISOString()}::timestamptz where player_id = ${p.id} and given_at is null and cancelled_at is null`;
+    await rememberLeaving(p);
     await sql`delete from players where id = ${p.id}`;          // sessions and runs go with it
     return json({ ok: true }, 200, { "set-cookie": clearCookie("sb_session") });
   }
