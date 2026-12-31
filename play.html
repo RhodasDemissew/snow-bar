@@ -42,6 +42,7 @@
       <h1>Snow Stack</h1>
       <p>Tap to drop each scoop. Whatever hangs over the edge falls off. How high can you go?</p>
       <button class="btn btn-pink" id="playBtn" type="button">Play</button>
+      <p class="runs" id="runsStart"></p>
       <p class="notice" id="notice" role="status"></p>
       <a class="link jump" href="#leaderboard">See the leaderboard</a>
     </div>
@@ -58,6 +59,7 @@
       <a class="btn btn-telegram" id="saveBtn" href="/api/auth/login" hidden>Save with Telegram</a>
       <button class="btn btn-telegram" id="retryBtn" type="button" hidden>Try saving again</button>
       <button class="btn btn-pink" id="againBtn" type="button">Play again</button>
+      <p class="runs" id="runsOver"></p>
       <a class="link jump" href="#leaderboard">See the leaderboard</a>
     </div>
     <button class="round sound" id="soundBtn" type="button" aria-pressed="false" aria-label="Sound">
@@ -114,13 +116,15 @@
     <details class="rules">
       <summary>Rules and privacy</summary>
       <ul>
+        <li>You get 5 prize runs a day, and 5 new ones at midnight, Addis time. A run is used up as soon as it starts, even if you don't finish it. After that you can play as much as you like for practice.</li>
+        <li>Sign in before you play. Runs you play signed out are only added the first time you ever sign in.</li>
         <li>Each week runs from Monday to Sunday midnight, Addis time. Your best run counts. If scores tie, whoever got there first ranks higher.</li>
         <li>Snow Bar checks the top runs before confirming winners. We message winners on Telegram and show their prize code on this page.</li>
         <li>Collect your prize at our counter in Ambassador Mall by the date on your code.</li>
         <li>After you win, you can keep playing, but your next chance at a prize comes two weeks later.</li>
         <li>Snow Bar staff can't win. Runs played by a program, or by anyone but you, don't count.</li>
         <li>We keep your Telegram ID, phone number, nickname and runs. Your phone number is stored encrypted, only staff can see it, and we never sell or share it. Only your nickname and score are public.</li>
-        <li>If you delete your account, all of that goes. We only keep a scrambled record of blocks and recent wins, so nobody can skip the wait by signing up again.</li>
+        <li>If you delete your account, all of that goes. We only keep a scrambled record of blocks, recent wins, the prize runs you used that day and the fact that you had an account, so nobody can get around the rules by signing up again.</li>
       </ul>
       <button class="link" id="deleteBtn" type="button" hidden>Delete my account</button>
     </details>
