@@ -31,7 +31,7 @@ export default route({
 
     const flags = flagsFor(result, seconds - result.ticks / 60);
     const [saved] = await sql`update runs set finished_at = ${now.toISOString()}::timestamptz, score = ${result.score},
-        landed = ${result.landed}, floor = ${result.floor}, perfects = ${result.perfects}, flags = ${flags}, player_id = coalesce(player_id, ${player?.id ?? null}::uuid), guest_hash = ${player ? null : guestHash}
+        landed = ${result.landed}, floor = ${result.floor}, perfects = ${result.perfects}, flags = ${flags}
       where id = ${runId}::uuid and finished_at is null returning *`;
     const done = saved || await find();                   // two copies can arrive together
     if (!done) throw new Refuse(404, "We couldn't find that run.");
