@@ -44,7 +44,7 @@ function makeSlab(width, color) {
     g.fillRect(Math.random() * width, -4 + Math.random() * (H + 4), r, r);
   }
   g.restore();
-  g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 1; g.stroke();
+  g.strokeStyle = "rgba(6,34,92,.5)"; g.lineWidth = 1.4; g.stroke();        // keeps blue ice readable against a blue sky
   return { img: c, width };
 }
 // Draw the part of a slab from `from` to `from + w`.
@@ -72,7 +72,7 @@ let cover = 0;                                      // height of the panel over 
 const sheets = new ResizeObserver(() => { cover = Math.max($("startSheet").offsetHeight, $("overSheet").offsetHeight); });
 sheets.observe($("startSheet")); sheets.observe($("overSheet"));
 
-const SKY = [[0, [20, 44, 108]], [5, [16, 36, 92]], [12, [10, 24, 66]], [22, [7, 15, 42]], [40, [4, 8, 24]]];
+const SKY = [[0, [214, 243, 255]], [4, [160, 224, 255]], [11, [94, 194, 250]], [22, [38, 146, 236]], [40, [16, 74, 178]]];
 function skyAt(y) {
   const f = y / FLOOR_H;
   for (let i = 1; i < SKY.length; i++) if (f < SKY[i][0]) return mix(SKY[i - 1][1], SKY[i][1], clamp((f - SKY[i - 1][0]) / (SKY[i][0] - SKY[i - 1][0]), 0, 1));
@@ -87,57 +87,58 @@ function drawWorld(x0, x1, y0, y1) {
   // stars
   if (y1 > 9 * FLOOR_H) for (let row = Math.max(18, Math.floor(y0 / 60)); row <= y1 / 60; row++) for (let i = 0; i < 5; i++) {
     const n = row * 31 + i, a = clamp((row * 60 / FLOOR_H - 9) / 9, 0, 1), r = .7 + hash(n) * 1.5;
-    ctx.fillStyle = `rgba(225,238,255,${(a * (.35 + hash(n + 9) * .6)).toFixed(2)})`;
+    ctx.fillStyle = `rgba(255,255,255,${(a * (.35 + hash(n + 9) * .6)).toFixed(2)})`;
     ctx.fillRect(-300 + hash(n + 5) * 960, -(row * 60 + hash(n + 7) * 60), r, r);
   }
-  // moon
-  const moon = 17.5 * FLOOR_H;
-  if (moon + 60 > y0 && moon - 60 < y1) { ctx.fillStyle = "#F1D9A2"; ctx.beginPath(); ctx.arc(306, -moon, 30, 0, 6.29); ctx.fill(); ctx.fillStyle = rgb(skyAt(moon)); ctx.beginPath(); ctx.arc(293, -moon - 8, 27, 0, 6.29); ctx.fill(); }
-  // Addis at night, behind the mall
-  if (y0 < 9 * FLOOR_H) for (let i = -8; i < 20; i++) {
-    const w = 34 + hash(i + 40) * 24, x = i * 34, top = ROOF + 40 + hash(i + 90) * 260;
-    ctx.fillStyle = i % 2 ? "#0D1C4A" : "#10225A"; rect(x, -200, w, top + 200);
-    ctx.fillStyle = "rgba(255,196,84,.5)";
+  // sun
+  const sun = 6.6 * FLOOR_H;
+  if (sun + 90 > y0 && sun - 90 < y1) for (const [r, color] of [[72, "rgba(255,248,190,.35)"], [54, "rgba(255,240,130,.55)"], [38, "#FFE11A"]]) { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(304, -sun, r, 0, 6.29); ctx.fill(); }
+  // the green hills of Entoto, with Addis in front of them
+  if (y0 < 9 * FLOOR_H) { ctx.fillStyle = "#A9DB6A"; ctx.beginPath(); ctx.moveTo(x0, 400); for (let x = x0; x <= x1 + 20; x += 20) ctx.lineTo(x, -(ROOF + 120 + 62 * Math.sin(x / 105 + 1.2) + 22 * Math.sin(x / 41))); ctx.lineTo(x1 + 20, 400); ctx.fill(); }
+  if (y0 < 9 * FLOOR_H) for (let i = Math.floor(x0 / 34) - 2; i <= x1 / 34; i++) {
+    const w = 34 + hash(i + 40) * 24, x = i * 34, top = ROOF + 30 + hash(i + 90) * 190;
+    ctx.fillStyle = i % 2 ? "#6FC3EF" : "#8FD3F6"; rect(x, -200, w, top + 200);
+    ctx.fillStyle = "rgba(255,255,255,.75)";
     for (let k = 0; k < 12; k++) if (hash(i * 50 + k) > .45) rect(x + 7 + (k % 2) * 13, top - 18 - Math.floor(k / 2) * 22, 5, 8);
   }
   // clouds
   for (let i = 0; i < 14; i++) {
-    const y = (8 + i * .75) * FLOOR_H, x = (hash(i + 200) * 620) - 130;
+    const y = (5.4 + i * 1.1) * FLOOR_H, x = (hash(i + 200) * 620) - 130;
     if (y < y0 - 60 || y > y1 + 60) continue;
-    ctx.fillStyle = `rgba(156,195,255,${.1 + hash(i + 3) * .1})`; ctx.beginPath();
+    ctx.fillStyle = `rgba(255,255,255,${.78 + hash(i + 3) * .2})`; ctx.beginPath();
     for (const [dx, dy, r] of [[-44, 0, 20], [-16, 12, 30], [20, 8, 26], [48, 0, 18]]) { ctx.moveTo(x + dx + r, -y - dy); ctx.arc(x + dx, -y - dy, r, 0, 6.29); }
     ctx.fill();
   }
   // the mall
   if (y0 < ROOF + 40) {
-    ctx.fillStyle = "#12204A"; rect(-70, -400, 500, ROOF + 400);
+    ctx.fillStyle = "#FFF0C2"; rect(-70, -400, 500, ROOF + 400);
     for (let f = 0; f < 3; f++) for (const x of [-52, 18, 284, 354]) {
-      ctx.fillStyle = hash(f * 7 + x) > .5 ? "#1E3A7E" : "#2A4C99"; rect(x, f * FLOOR_H + 26, 58, 66);
-      ctx.fillStyle = "rgba(255,255,255,.07)"; rect(x + 6, f * FLOOR_H + 26, 12, 66);
+      ctx.fillStyle = hash(f * 7 + x) > .5 ? "#7CCDF7" : "#9ADBFB"; rect(x, f * FLOOR_H + 26, 58, 66);
+      ctx.fillStyle = "rgba(255,255,255,.55)"; rect(x + 6, f * FLOOR_H + 26, 12, 66);
     }
     // 3rd floor: the shop
     const s = 3 * FLOOR_H;
-    ctx.fillStyle = "#1D5FA8"; rect(-70, s, 500, FLOOR_H);
-    ctx.fillStyle = "#FFD98A"; rect(-52, s + 12, 130, 62); rect(284, s + 12, 130, 62);
-    for (let i = 0; i < 20; i++) { ctx.fillStyle = i % 2 ? "#fff" : "#FF2B86"; rect(-70 + i * 25, s + 84, 25, 28); ctx.beginPath(); ctx.arc(-57.5 + i * 25, -(s + 84), 12.5, 0, Math.PI); ctx.fill(); }
-    text("Snow", 43, s + 35, 21, "#1B3C8E", "center"); text("Bar", 317, s + 35, 21, "#1B3C8E", "center");
-    ctx.fillStyle = "#22346A"; for (let f = 0; f <= 4; f++) rect(-78, f * FLOOR_H - 5, 516, 9);
+    ctx.fillStyle = "#FF6FAE"; rect(-70, s, 500, FLOOR_H);
+    ctx.fillStyle = "#FFF6D0"; rect(-52, s + 12, 130, 62); rect(284, s + 12, 130, 62);
+    for (let i = 0; i < 20; i++) { ctx.fillStyle = i % 2 ? "#fff" : "#20A9F4"; rect(-70 + i * 25, s + 84, 25, 28); ctx.beginPath(); ctx.arc(-57.5 + i * 25, -(s + 84), 12.5, 0, Math.PI); ctx.fill(); }
+    text("Snow", 43, s + 35, 21, "#06225C", "center"); text("Bar", 317, s + 35, 21, "#06225C", "center");
+    ctx.fillStyle = "#FFAA00"; for (let f = 0; f <= 4; f++) rect(-78, f * FLOOR_H - 5, 516, 9);
     // string lights along the roof
-    for (let i = 0; i < 17; i++) { ctx.fillStyle = ["#FFAA00", "#FF2B86", "#9BD31F", "#20A9F4"][i % 4]; ctx.beginPath(); ctx.arc(-58 + i * 30, -(ROOF + 14 - 7 * Math.sin((i % 4) / 4 * Math.PI)), 3.4, 0, 6.29); ctx.fill(); }
+    for (let i = 0; i < 17; i++) { ctx.fillStyle = ["#009A44", "#FEDD00", "#EF3340"][i % 3]; ctx.beginPath(); ctx.arc(-58 + i * 30, -(ROOF + 14 - 7 * Math.sin((i % 4) / 4 * Math.PI)), 3.4, 0, 6.29); ctx.fill(); }
     // the counter the cup stands on
-    ctx.fillStyle = "#0A1430"; rect(x0, y0 - 9, x1 - x0, Math.max(0, -CUP_H - y0 + 9)); ctx.fillStyle = "#9CC3FF"; rect(x0, -CUP_H - 8, x1 - x0, 8);
+    ctx.fillStyle = "#fff"; rect(x0, y0 - 9, x1 - x0, Math.max(0, -CUP_H - y0 + 9)); ctx.fillStyle = "#20A9F4"; rect(x0, -CUP_H - 8, x1 - x0, 8);
   }
   if (zoom < .7) return;                             // labels are unreadable once the view pulls back
   // floor numbers (kept clear of the score)
   for (let f = Math.max(1, Math.floor(y0 / FLOOR_H)); f * FLOOR_H < y1; f++) {
-    if (f >= 4) { ctx.fillStyle = "rgba(156,195,255,.16)"; rect(x0, f * FLOOR_H, x1 - x0, 1.5); }
-    if (f !== 3 && f * FLOOR_H < y1 - 105) text(String(f), 8, f * FLOOR_H + 8, 19, "rgba(200,222,255,.62)");
+    if (f >= 4) { ctx.fillStyle = "rgba(255,255,255,.4)"; rect(x0, f * FLOOR_H, x1 - x0, 1.5); }
+    if (f !== 3 && f * FLOOR_H < y1 - 105) text(String(f), 8, f * FLOOR_H + 8, 19, f < 24 ? "#06225C" : "#fff");
   }
   // your best
   if (bestScoops > 3) {
-    const y = bestScoops * H; ctx.setLineDash([7, 6]); ctx.strokeStyle = "#FFAA00"; ctx.lineWidth = 2;
+    const y = bestScoops * H; ctx.setLineDash([7, 6]); ctx.strokeStyle = "#D30F62"; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.moveTo(x0, -y); ctx.lineTo(x1, -y); ctx.stroke(); ctx.setLineDash([]);
-    text("Your best", 352, y + 6, 15, "#FFAA00", "right");
+    text("Your best", 352, y + 6, 16, bestScoops < 24 * RULES.scoopsPerFloor ? "#06225C" : "#fff", "right");
   }
 }
 
@@ -186,7 +187,7 @@ function draw(now, dt, ahead) {
   });
   if (flash) {
     flash.t += dt / 380;
-    if (flash.t < 1) { ctx.strokeStyle = `rgba(255,255,255,${1 - flash.t})`; ctx.lineWidth = 3; const o = reduce ? 3 : 3 + flash.t * 14; ctx.beginPath(); ctx.roundRect(flash.x - o, -flash.y - H - o, flash.w + o * 2, H + o * 2, 9); ctx.stroke(); } else flash = null;
+    if (flash.t < 1) { ctx.strokeStyle = `rgba(255,225,26,${1 - flash.t})`; ctx.lineWidth = 4; const o = reduce ? 3 : 3 + flash.t * 14; ctx.beginPath(); ctx.roundRect(flash.x - o, -flash.y - H - o, flash.w + o * 2, H + o * 2, 9); ctx.stroke(); } else flash = null;
   }
   if (sliding && !g.over) {
     const max = (RULES.field - g.scoop.w) / UNIT;
@@ -203,7 +204,7 @@ function draw(now, dt, ahead) {
     ctx.globalAlpha = 1;
   }
   notes = notes.filter(n => (n.t += dt / 900) < 1);
-  for (const n of notes) { ctx.globalAlpha = clamp(2.4 - n.t * 2.4, 0, 1); ctx.lineWidth = 5; ctx.strokeStyle = "#060D22"; ctx.lineJoin = "round"; const y = n.y + (reduce ? 0 : n.t * 30); ctx.font = `400 ${n.size}px "Lilita One",sans-serif`; ctx.textAlign = "center"; ctx.strokeText(n.text, FIELD / 2, -y); text(n.text, FIELD / 2, y, n.size, n.color, "center"); ctx.globalAlpha = 1; }
+  for (const n of notes) { ctx.globalAlpha = clamp(2.4 - n.t * 2.4, 0, 1); ctx.lineWidth = 7; ctx.strokeStyle = "#06225C"; ctx.lineJoin = "round"; const y = n.y + (reduce ? 0 : n.t * 30); ctx.font = `400 ${n.size}px "Lilita One",sans-serif`; ctx.textAlign = "center"; ctx.strokeText(n.text, FIELD / 2, -y); text(n.text, FIELD / 2, y, n.size, n.color, "center"); ctx.globalAlpha = 1; }
 
   // snow gets heavier the higher you climb
   if (!reduce) {
