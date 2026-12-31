@@ -5,6 +5,8 @@ export function weekOf(date) {
   const local = new Date(date.getTime() + ADDIS), sinceMonday = (local.getUTCDay() + 6) % 7;
   return new Date(local.getTime() - sinceMonday * DAY).toISOString().slice(0, 10);
 }
+// Midnight in Addis at the start of the day.
+export const dayStart = date => new Date(Math.floor((date.getTime() + ADDIS) / DAY) * DAY - ADDIS);
 export const addWeeks = (week, n) => new Date(Date.parse(week) + n * 7 * DAY).toISOString().slice(0, 10);
 export const weekEnds = week => new Date(Date.parse(week) + 7 * DAY - ADDIS);
 // Late runs may still be coming in, so winners wait until every run has expired.
