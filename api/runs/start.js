@@ -1,11 +1,13 @@
 import { randomInt } from "node:crypto";
 import { sql } from "../_lib/db.js";
+import { startPrizeRun } from "../_lib/allowance.js";
 import { getCookie, json, route, setCookie } from "../_lib/http.js";
 import { limit, limitAddress } from "../_lib/limits.js";
 import { currentPlayer, hashToken, newToken } from "../_lib/players.js";
 import { addWeeks, weekOf } from "../_lib/weeks.js";
 
 const DAY = 86_400_000, GUESTS_FULL = "Guest runs are full for today, so this one is just for practice. Sign in to play for the leaderboard.";
+const PRACTICE = "That was a practice run, so it doesn't go on the leaderboard.";
 
 export default route({
   async POST(request) {
@@ -13,8 +15,7 @@ export default route({
     const player = await currentPlayer(request), guest = player ? null : getCookie(request, "sb_guest") || newToken();
     const owner = player ? player.id : hashToken(guest), now = new Date();
     // Guests can drop their cookie to look new, so together they get a daily allowance that can't fill the database.
-    if (player) await limit("starts:" + owner, 1000, 86_400, "That's a lot of runs for one day. Come back tomorrow.");
-    else {
+    if (!player) {
       await limitAddress(request, "guest", 5000, 86_400, GUESTS_FULL);
       await limit("guests", 30_000, 86_400, GUESTS_FULL);
     }
@@ -22,9 +23,8 @@ export default route({
     if (randomInt(100) === 0) await tidy(now);
 
     const seed = randomInt(-(2 ** 31), 2 ** 31);
-    const [run] = await sql`insert into runs (seed, player_id, guest_hash, week, started_at)
-      values (${seed}, ${player?.id ?? null}, ${player ? null : owner}, ${weekOf(now)}, ${now.toISOString()}::timestamptz) returning id`;
-    return json({ runId: run.id, seed }, 200, guest ? { "set-cookie": setCookie("sb_guest", guest, 86_400) } : {});
+    const run = await startPrizeRun(player, owner, seed), answer = run ? { runId: run.id, seed, left: run.left } : { practice: PRACTICE, left: 0 };
+    return json(answer, 200, guest ? { "set-cookie": setCookie("sb_guest", guest, 86_400) } : {});
   }
 });
 
