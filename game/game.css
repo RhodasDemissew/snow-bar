@@ -76,6 +76,9 @@ button{font:inherit;color:inherit}
 .btn-telegram{background:#fff;color:#1B3C8E;box-shadow:0 6px 0 #9CC3FF;text-decoration:none}
 .notice{color:var(--mango)!important}
 .notice:empty,.ending:empty{display:none}
+.sheet .runs{font-size:.95rem;color:var(--muted)}
+.runs:empty{display:none}
+.runs a{color:var(--ink)}
 a.link.jump{display:none}
 
 .guide{display:grid;gap:52px}
