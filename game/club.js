@@ -2,13 +2,24 @@
 import { $, api, day, el, number, ordinal, PLACES, show, store } from "./ui.js";
 
 let me = { player: null }, board = null;
-const PENDING = "snowstack-pending";
+const PENDING = "snowstack-pending", MEMBER = "snowstack-member";   // MEMBER: someone has signed in here before
 
 /* ---------- runs ---------- */
 // Ask for a run that counts. If that fails the game still plays, just as practice.
 export async function beginRun() {
-  try { return await api("runs/start", "POST", {}, 5000); }
+  try {
+    const run = await api("runs/start", "POST", {}, 5000);
+    if (me.runs) { me.runs.left = run.left; drawRuns(); }
+    return run;
+  }
   catch (e) { return { practice: e.status === 429 ? e.message : e.status ? "The leaderboard isn't working right now, so this run was just for practice." : "You were offline when this run started, so it can't go on the leaderboard." }; }
+}
+// Runs played signed out only reach the leaderboard with someone's first sign-in.
+const signedOutMember = () => !me.player && Boolean(store.get(MEMBER));
+function drawRuns() {
+  const say = () => !me.runs ? [] : signedOutMember() ? [el("a", { href: "/api/auth/login" }, "Sign in"), " before you play, or your runs won't count for prizes."]
+    : [me.runs.left ? `${me.runs.left} of ${me.runs.of} prize runs left today` : `No prize runs left today. You get ${me.runs.of} more at midnight, and you can practice until then.`];
+  for (const id of ["runsStart", "runsOver"]) $(id).replaceChildren(...say());
 }
 const note = (text, { save = false, retry = false } = {}) => { $("saveNote").textContent = text; show("saveBtn", save); show("retryBtn", retry); };
 
@@ -41,10 +52,11 @@ async function send(run) {
     settled(run);
     if (r.saved) await refresh();
     if (here()) {
-      if (!r.saved) note("Sign in to put this score on the leaderboard and play for free treats.", { save: true });
+      if (!r.saved && signedOutMember()) note("You're signed out. This score only counts if you've never signed in before.", { save: true });
+      else if (!r.saved) note("First time here? Sign in to put this score on the leaderboard and play for free treats.", { save: true });
       else note(r.week.rank ? `You're ${ordinal(r.week.rank)} this week${r.score < r.week.best ? ` with ${number(r.week.best)}` : ""}.` : "Your score is saved.");
     } else if (r.saved) $("notice").textContent = `Your earlier score of ${number(r.score)} is saved.`;
-    else $("notice").replaceChildren(`Your last run scored ${number(r.score)}. `, el("a", { href: "/api/auth/login" }, "Save it with Telegram"));
+    else $("notice").replaceChildren(`Your last run scored ${number(r.score)}. First time here? `, el("a", { href: "/api/auth/login" }, "Save it with Telegram"));
     return true;
   } catch (e) {
     const refused = e.status && e.status !== 429 && e.status < 500;
@@ -92,8 +104,9 @@ export async function refresh() {
   const [b, m] = await Promise.allSettled([api("leaderboard"), api("me")]);
   if (b.status === "fulfilled") board = b.value;
   if (m.status === "fulfilled") me = m.value;
+  if (me.player) store.set(MEMBER, "yes");
   show("boardError", !board);
-  drawAccount(); drawBoard();
+  drawAccount(); drawBoard(); drawRuns();
 }
 
 // Never open the name box over a run in progress.
@@ -123,12 +136,16 @@ const welcome = () => { $("notice").textContent = me.week?.rank ? `You're ${ordi
 
 (async () => {
   const result = location.hash.slice(1);
-  if (["signed-in", "signin-failed", "phone-needed"].includes(result)) history.replaceState(null, "", location.pathname);
+  if (["signed-in", "signed-in-late", "signin-failed", "phone-needed"].includes(result)) history.replaceState(null, "", location.pathname);
   if (result === "signin-failed") $("notice").textContent = "Telegram sign-in didn't finish. Try again.";
   if (result === "phone-needed") $("notice").textContent = "Winners are found by phone number. Sign in again and allow Telegram to share yours.";
   await sendWaiting();                                   // scores that couldn't be sent last time
   await refresh();
-  if (result === "signed-in" && me.player) { welcome(); if (!me.player.named) canAsk() ? askName() : nameLater = true; }
+  if (result.startsWith("signed-in") && me.player) {
+    welcome();
+    if (result === "signed-in-late") $("notice").textContent += " Only runs you play while signed in count, so the ones before this don't.";
+    if (!me.player.named) canAsk() ? askName() : nameLater = true;
+  }
 })();
 setInterval(countdown, 30_000);
 setInterval(() => { if (!document.hidden && !document.querySelector(".playing")) refresh(); }, 60_000);
