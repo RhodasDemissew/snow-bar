@@ -144,46 +144,92 @@ body:has(.menubox[open]){overflow:hidden}
 @media (max-width:820px){.tiers{grid-template-columns:1fr}}
 
 /* NEW DROPS: browse a single treat, with a different rhythm from the cone builder */
-.drops{background:linear-gradient(160deg,#102859 0%,#0A1430 50%,#142950 100%);overflow:hidden}
+/* Treat scenes: a popsicle standing in a pool of milk. The milk holds the buttons, and floods up to change flavors. */
+.treat{--ink-t:#06225C;--bg-a:#E9F9FF;--bg-b:#7AD3FF;--bg-c:#2BA6F5;--milk:#FDFBF9;position:relative;isolation:isolate;overflow:hidden;color:var(--ink-t);display:grid;grid-template-rows:auto 1fr auto;min-height:clamp(43rem,100svh,58rem);background:radial-gradient(circle at 50% 42%,var(--bg-a),var(--bg-b) 46%,var(--bg-c) 100%)}
+.treat[data-flavor="vanilla"]{--ink-t:#552B00;--bg-a:#FFFBE6;--bg-b:#FFE07A;--bg-c:#FFC62E}
+.treat[data-flavor="biscoff"]{--ink-t:#471500;--bg-a:#FFEBCB;--bg-b:#FFB457;--bg-c:#F58A22}
+.treat>.treat-drip{display:block;position:absolute;top:-1px;left:0;width:100%;height:clamp(30px,4vw,58px);z-index:7;pointer-events:none}
+.treat-drip path{fill:var(--bg)}
+.treat-word{position:absolute;z-index:0;left:0;right:0;top:27%;text-align:center;font-family:var(--f-display);line-height:.95;white-space:nowrap;color:#fff;font-size:min(30vw,27rem);-webkit-text-stroke:.05em var(--ink-t);paint-order:stroke fill;stroke-linejoin:round;pointer-events:none;user-select:none}
+.treat[data-flavor="vanilla"] .treat-word,.treat[data-flavor="biscoff"] .treat-word{font-size:min(24.5vw,25rem)}
+.treat[data-flavor="vanilla"] .treat-word{color:#FF9D14}
+.treat-stage{position:absolute;inset:0;z-index:2;touch-action:pan-y pinch-zoom;cursor:grab;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.treat:not(.is3d) .treat-stage canvas{visibility:hidden}
+.treat-stage:active{cursor:grabbing}
+.treat-stage:focus-visible{outline:4px solid var(--ink-t);outline-offset:-10px;border-radius:22px}
+.treat-stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
+.treat-top{position:relative;z-index:6;width:100%;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-top:6.4rem;pointer-events:none}
+.treat h3{font-size:clamp(1.75rem,3.2vw,2.7rem)}
+.treat-price{flex:none;font-family:var(--f-display);color:#fff;background:#0B3BA8;border-radius:22px 26px 20px 28px;padding:9px 18px 11px;line-height:1;transform:rotate(4deg);text-align:center;font-size:1.05rem;box-shadow:0 0 0 4px #fff}
+.treat-price b{display:block;font-weight:400;font-size:clamp(1.9rem,3vw,2.6rem);color:#FFE11A}
+.treat-spot{position:relative;z-index:1;pointer-events:none;width:min(100%,46rem);margin:-5.6rem auto -3.4rem;min-height:21rem}
+.treat-flat{position:absolute;inset:4% 0 0;margin:auto;height:100%;max-width:100%;aspect-ratio:1;background:url("assets/popsicles-cutouts.webp") 0 0/300% 100% no-repeat;filter:drop-shadow(0 18px 16px rgba(0,30,90,.28));pointer-events:none}
+.treat.is3d .treat-flat{display:none}
+.treat-splash{position:absolute;z-index:0;bottom:calc(100% - .4rem);width:clamp(11rem,30vw,29rem);height:auto;pointer-events:none}
+.treat-splash.l{left:-1.2rem}.treat-splash.r{right:-1.6rem;transform:scaleX(-1)}
+.treat-milk{position:relative;z-index:4;padding:2rem 0 1.8rem}
+.treat-milk::before{content:"";position:absolute;inset:0;z-index:1;background:var(--milk)}
+.treat-lip{position:absolute;z-index:2;left:0;bottom:calc(100% - 2px);width:100%;height:clamp(26px,4vw,54px)}
+.treat-lip path{fill:var(--milk)}
+.treat-flood{position:absolute;inset:0;z-index:3;background:var(--milk);transform:translateY(100%);pointer-events:none}
+.treat-bar{position:relative;z-index:3;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px 28px}
+.treat-flavors{display:flex;flex-wrap:wrap;gap:8px}
+.treat-flavors button{font-family:var(--f-display);font-size:1.25rem;line-height:1;color:var(--ink-t);background:transparent;border:3px solid var(--ink-t);border-radius:999px;padding:11px 20px 12px;cursor:pointer;transition:transform .15s}
+.treat-flavors button:hover{transform:translateY(-2px)}
+.treat-flavors button[aria-pressed="true"]{background:var(--ink-t);color:#fff}
+.treat-act{display:grid;justify-items:center;gap:12px;text-align:center}
+.treat .btn-bite{font-family:var(--f-display);font-weight:400;font-size:1.45rem;padding:15px 34px 17px;background:#D30F62;color:#fff;box-shadow:0 6px 0 #930540}
+.treat .btn-bite:active{transform:translateY(4px);box-shadow:0 2px 0 #930540}
+.treat-hint{font-weight:800;font-size:.98rem;min-height:1.55em}
+.treat-dips{justify-self:end;display:flex;gap:6px;border:0;margin:0;padding:0;min-width:0}
+.treat-dips button{font:inherit;font-weight:800;font-size:.86rem;line-height:1.15;color:var(--ink-t);background:none;border:0;padding:0;width:6rem;cursor:pointer;display:grid;justify-items:center;gap:7px}
+.treat-dips i{width:3.7rem;height:3.7rem;border-radius:50%;background:url("assets/treats/sauces.webp") 0 0/300% 100%;box-shadow:0 0 0 3px #fff,0 0 0 5px rgba(0,0,0,.12);transition:transform .15s,box-shadow .15s}
+.treat-dips button:nth-of-type(2) i{background-position:50% 0}.treat-dips button:nth-of-type(3) i{background-position:100% 0}
+.treat-dips button:hover i{transform:translateY(-3px) rotate(-4deg)}
+.treat-dips button[aria-pressed="true"] i{box-shadow:0 0 0 3px #fff,0 0 0 7px var(--ink-t)}
+.treat :is(button,a):focus-visible{outline-color:var(--ink-t)}
+.treat-foot{grid-column:1/-1;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 24px;font-size:.95rem;font-weight:700}
+.treat-foot a{font-weight:900;text-underline-offset:3px}
+.treat:not(.is3d) .needs3d{visibility:hidden}.treat.no3d .needs3d{display:none}
+.treat.no3d .treat-bar{grid-template-columns:1fr}.treat.no3d .treat-flavors{justify-content:center}.treat.no3d .treat-list{justify-self:center}
+@media (max-width:900px){
+  .treat h3{max-width:6em}
+  .treat{min-height:50rem}
+  .treat-bar{grid-template-columns:1fr;justify-items:center;gap:16px}.treat-flavors{justify-content:center}.treat-act{order:-1}.treat-dips{justify-self:center}
+  .treat-foot{justify-content:center;text-align:center;flex-direction:column;align-items:center}
+  .treat-spot{margin:-1.6rem auto -2.4rem}
+  .treat-word{top:11rem;font-size:min(38vw,17rem)}
+  .treat[data-flavor="vanilla"] .treat-word,.treat[data-flavor="biscoff"] .treat-word{font-size:min(25.5vw,13rem)}
+  .treat-milk{padding:1.4rem 0 1.8rem}
+  .treat-splash{bottom:calc(100% - .2rem)}
+}
+@media (max-width:380px){.treat-flavors button{font-size:1.1rem;padding:10px 15px 11px}.treat-dips button{width:5.4rem}}
+
+/* the lemonade scene: the same stage, filled with lemonade and standing on snow */
+.lemon{--ink-t:#4A2C00;--bg-a:#FFFDE0;--bg-b:#FFE868;--bg-c:#FFC814;background:linear-gradient(#BFEBFF,#E9F9FF)}
+.lemon[data-flavor="red"],.treat-wash[data-flavor="red"]{--ink-t:#4A0018;--bg-a:#FFF0F3;--bg-b:#FFB1C3;--bg-c:#FB7394}
+.lemon[data-flavor="green"],.treat-wash[data-flavor="green"]{--ink-t:#04304A;--bg-a:#D9F56B;--bg-b:#7BE0A0;--bg-c:#3FB2F5}
+.treat-wash[data-flavor="classic"]{--bg-a:#FFFDE0;--bg-b:#FFE868;--bg-c:#FFC814}
+.treat-rise,.treat-wash{position:absolute;inset:0;pointer-events:none;background:linear-gradient(var(--bg-c),transparent 34%),radial-gradient(circle at 50% 42%,var(--bg-a),var(--bg-b) 46%,var(--bg-c) 100%)}
+.treat-wash{z-index:1;transform:translateY(104%)}
+.lemon[data-flavor="green"] .treat-rise,.treat-wash[data-flavor="green"]{background:radial-gradient(circle at 50% 40%,rgba(255,255,255,.75),rgba(255,255,255,0) 48%),linear-gradient(#C2EC3C,#8FE06A 34%,#4FD0C0 62%,#2FA4F2 88%)}
+.treat-rise .treat-lip path,.treat-wash .treat-lip path{fill:var(--bg-c)}
+.lemon[data-flavor="green"] .treat-rise .treat-lip path,.treat-wash[data-flavor="green"] .treat-lip path{fill:#C2EC3C}
+.lemon .treat-drip path{fill:var(--milk)}
+.lemon .treat-flat{background-image:url("assets/lemonades-cutouts.webp");aspect-ratio:2/3}
+.lemon .treat-spot{margin:-6.6rem auto -1.6rem}
+.lemon .treat-word{top:29%;font-size:min(23vw,24rem)}
+.lemon[data-flavor="red"] .treat-word,.lemon[data-flavor="green"] .treat-word{font-size:min(29vw,27rem)}
+.lemon[data-flavor="green"] .treat-word{font-size:min(23.5vw,24rem)}
+.treat .btn-sip{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.treat .btn-sip.on{transform:translateY(4px);box-shadow:0 2px 0 #930540}
+.treat-list{justify-self:end;list-style:none;margin:0;padding:0;font-weight:800;font-size:1rem;line-height:1.5;min-width:11.5rem}
+.treat-list li{display:flex;justify-content:space-between;gap:18px}
+.treat-end{display:block;width:100%;height:clamp(24px,3vw,44px);margin-top:-1px}
+.treat-end path{fill:#FDFBF9}
+@media (max-width:820px){.treat-list{justify-self:center}.lemon .treat-spot{margin:-2.4rem auto -1rem}.lemon .treat-word{top:12.5rem;font-size:min(26vw,14rem)}.lemon[data-flavor="red"] .treat-word{font-size:min(38vw,17rem)}.lemon[data-flavor="green"] .treat-word{font-size:min(27vw,14rem)}}
+.drops{background:var(--bg);overflow:hidden}
 .drops .head h2{color:#fff}
-.drop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
-.drop{--accent:var(--sky);background:var(--surface);border:2px solid var(--accent);border-radius:var(--r-lg);padding:26px;min-width:0;box-shadow:0 18px 40px rgba(0,0,0,.16)}
-.drop.pop-drop{--accent:var(--mango)}
-.drop.lemon-drop{--accent:var(--lime)}
-.drop-top{display:flex;align-items:start;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.drop h3{font-size:clamp(1.8rem,3vw,2.5rem);color:#fff}
-.drop-tag{background:var(--accent);color:var(--bg);border-radius:999px;padding:5px 12px;font-size:.72rem;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
-.drop-stage{position:relative;display:grid;place-items:center;isolation:isolate;height:20rem;margin:16px 0;background:radial-gradient(circle at 50% 52%,rgba(255,255,255,.15),transparent 65%);border-radius:22px;overflow:hidden}
-.drop-stage::before,.drop-stage::after{content:"✦";position:absolute;color:var(--accent);opacity:.8;font-size:2rem;top:18%;left:18%;animation:bob 3.5s ease-in-out infinite}
-.drop-stage::after{top:auto;left:auto;right:16%;bottom:16%;font-size:1.4rem;animation-delay:-1.5s}
-.product3d{position:absolute;inset:0;touch-action:pan-y;cursor:grab}
-.product3d:active{cursor:grabbing}
-.drop-stage:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-.product3d canvas{display:block;width:100%!important;height:100%!important}
-.product-fallback{width:min(18rem,85%);height:min(18rem,90%);background-image:url("assets/popsicles-cutouts.webp");background-size:300% 100%;background-repeat:no-repeat;background-position:0 0;filter:drop-shadow(0 18px 16px rgba(0,0,0,.3));transform:perspective(600px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg));transition:transform .38s,opacity .25s}
-.pop-drop .product-fallback[data-index="1"]{filter:brightness(1.18) saturate(.68) drop-shadow(0 18px 16px rgba(0,0,0,.3))}
-.pop-drop .product-fallback[data-index="2"]{filter:brightness(1.12) saturate(.88) drop-shadow(0 18px 16px rgba(0,0,0,.3))}
-.lemon-drop .product-fallback{width:min(12rem,70%);height:min(18rem,90%);background-image:url("assets/lemonades-cutouts.webp")}
-.product-fallback[data-index="1"]{background-position:50% 0}
-.product-fallback[data-index="2"]{background-position:100% 0}
-.drop-stage.is3d .product-fallback{display:none}
-.product-fallback.switching{animation:product-swap .5s ease}
-@keyframes product-swap{50%{transform:perspective(550px) rotateY(24deg) scale(.9)}}
-.drag-hint{display:none;position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:.72rem;font-weight:900;color:var(--muted);pointer-events:none}
-.drop-stage.is3d .drag-hint{display:block}
-.drop-copy{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.drop-copy h4{font-family:var(--f-display);font-size:1.6rem;color:#fff;font-weight:400;margin:0}
-.drop-price{font-family:var(--f-display);font-size:1.6rem;color:var(--accent)}
-.drop-note{color:var(--muted);font-size:.9rem;font-weight:700;margin:3px 0 14px}
-.drop-options{display:flex;flex-wrap:wrap;gap:8px}
-.drop-options button{font:inherit;font-size:.88rem;font-weight:900;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer}
-.drop-options button[aria-pressed="true"]{color:var(--bg);background:var(--accent);border-color:var(--accent)}
-.drop-extras{margin-top:18px;border-top:1px solid var(--line);padding-top:14px;color:var(--muted);font-size:.9rem;font-weight:700}
-.drop-extras b{color:var(--ink)}
-.drop-poster{display:inline-block;margin-top:12px;color:var(--accent);font-weight:900;text-underline-offset:3px}
-@media (max-width:820px){.drop-grid{grid-template-columns:1fr}.drop-stage{height:18rem}}
-@media (max-width:380px){.drop{padding:18px}.drop-options button{font-size:.8rem;padding:7px 10px}}
-@media (prefers-reduced-motion:reduce){.drop-stage::before,.drop-stage::after{animation:none}.product-fallback{transition:none}}
 
 /* BUILDER */
 .build{background:var(--surface);border-block:3px solid var(--line)}
@@ -467,37 +513,81 @@ footer .tag{font-family:var(--f-display);font-size:1.6rem;color:#fff}
     <div class="head">
       <p class="eyebrow">Fresh from Snow Bar</p>
       <h2 id="drops-title">New ways to chill</h2>
-      <p>Tap a flavor and watch your treat change. Pick your favorite for your next visit.</p>
+      <p>Bite it, dip it, sip it. Then come and get a real one.</p>
     </div>
-    <div class="drop-grid">
-      <article class="drop pop-drop" aria-labelledby="pop-title">
-        <div class="drop-top"><h3 id="pop-title">Creamy popsicles</h3><span class="drop-tag">New release</span></div>
-        <div class="drop-stage" role="img" tabindex="0" aria-label="Oreo popsicle 3D preview; use left and right arrows to rotate" id="popStage"><div class="product3d" id="pop3d" aria-hidden="true"></div><div class="product-fallback" id="popFallback" data-index="0" aria-hidden="true"></div><span class="drag-hint">Drag to spin the treat</span></div>
-        <div class="drop-copy" aria-live="polite"><h4 id="popName">Oreo</h4><span class="drop-price">280 birr each</span></div>
-        <p class="drop-note">Choose a flavor to preview it.</p>
-        <div class="drop-options" role="group" aria-label="Popsicle flavors">
+  </div>
+  <article class="treat" id="pops" data-flavor="oreo" aria-labelledby="pop-title">
+    <svg class="treat-drip" viewBox="0 0 1440 58" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H1440V20C1404 20 1400 44 1376 44S1346 18 1310 18 1262 30 1240 30 1204 14 1160 14 1118 54 1092 54 1062 16 1010 16 950 24 920 24 884 12 836 12 800 38 776 38 748 14 690 14 640 26 610 26 574 12 520 12 486 50 460 50 430 16 380 16 330 28 300 28 262 14 214 14 176 42 152 42 122 16 80 16 30 24 0 24Z"/></svg>
+    <div class="treat-word" aria-hidden="true">Oreo</div>
+    <div class="treat-stage" tabindex="0" role="slider" aria-label="Turn the popsicle" aria-valuemin="0" aria-valuemax="359" aria-valuenow="336" aria-valuetext="Front"></div>
+    <div class="wrap treat-top">
+      <h3 id="pop-title">Creamy popsicles</h3>
+      <p class="treat-price">Each <b>280</b> birr</p>
+    </div>
+    <div class="treat-spot"><div class="treat-flat" aria-hidden="true"></div></div>
+    <div class="treat-flood" aria-hidden="true"><svg class="treat-lip" viewBox="0 0 1440 54" preserveAspectRatio="none"><path d="M0 54V30C120 6 210 4 330 22S560 50 700 34 930 2 1080 12 1330 44 1440 24V54Z"/></svg></div>
+    <div class="treat-milk">
+      <img class="treat-splash l" src="assets/treats/milk-left.webp" width="620" height="310" alt="" loading="lazy">
+      <img class="treat-splash r" src="assets/treats/milk-right.webp" width="640" height="320" alt="" loading="lazy">
+      <svg class="treat-lip" viewBox="0 0 1440 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0 54V10C100 0 220 6 330 24S560 46 720 40 1010 34 1130 20 1350 0 1440 8V54Z"/></svg>
+      <div class="wrap treat-bar">
+        <div class="treat-flavors" role="group" aria-label="Popsicle flavors">
           <button type="button" data-pop="oreo" aria-pressed="true">Oreo</button>
           <button type="button" data-pop="vanilla" aria-pressed="false">Vanilla</button>
           <button type="button" data-pop="biscoff" aria-pressed="false">Biscoff</button>
         </div>
-        <p class="drop-extras"><b>Available toppings:</b> chocolate syrup, condensed milk, and caramel. Ask in store about topping prices.</p>
-        <a class="drop-poster" href="assets/popsicles-poster.webp" data-menu-poster data-poster-alt="Snow Bar popsicles menu: Oreo, Vanilla, and Biscoff, each 280 birr, with available toppings">See the popsicle menu →</a>
-      </article>
-      <article class="drop lemon-drop" aria-labelledby="lemon-title">
-        <div class="drop-top"><h3 id="lemon-title">Lemonade chills</h3><span class="drop-tag">Three flavors</span></div>
-        <div class="drop-stage" role="img" tabindex="0" aria-label="Classic Lemonade 3D preview; use left and right arrows to rotate" id="lemonStage"><div class="product3d" id="lemon3d" aria-hidden="true"></div><div class="product-fallback" id="lemonFallback" data-index="0" aria-hidden="true"></div><span class="drag-hint">Drag to spin the cup</span></div>
-        <div class="drop-copy" aria-live="polite"><h4 id="lemonName">Classic Lemonade</h4><span class="drop-price" id="lemonPrice">250 birr</span></div>
-        <p class="drop-note">One standard cup. Tap to switch flavors.</p>
-        <div class="drop-options" role="group" aria-label="Lemonade flavors">
+        <div class="treat-act needs3d">
+          <button class="btn btn-bite" type="button" data-bite>Take a bite</button>
+          <p class="treat-hint" aria-live="polite">Getting your popsicle out of the freezer.</p>
+        </div>
+        <div class="treat-dips needs3d" role="group" aria-label="Pour a topping on it">
+          <button type="button" data-sauce="choc" aria-pressed="false"><i></i>Chocolate syrup</button>
+          <button type="button" data-sauce="milk" aria-pressed="false"><i></i>Condensed milk</button>
+          <button type="button" data-sauce="caramel" aria-pressed="false"><i></i>Caramel</button>
+        </div>
+        <div class="treat-foot">
+          <p>Toppings: chocolate syrup, condensed milk and caramel. Ask in store about topping prices.</p>
+          <a href="assets/popsicles-poster.webp" data-menu-poster data-poster-alt="Snow Bar popsicles menu: Oreo, Vanilla, and Biscoff, each 280 birr, with available toppings">See the popsicle menu</a>
+        </div>
+      </div>
+    </div>
+  </article>
+  <article class="treat lemon" id="lemons" data-flavor="classic" aria-labelledby="lemon-title">
+    <div class="treat-rise" aria-hidden="true"><svg class="treat-lip" viewBox="0 0 1440 54" preserveAspectRatio="none"><path d="M0 54V30C120 6 210 4 330 22S560 50 700 34 930 2 1080 12 1330 44 1440 24V54Z"/></svg></div>
+    <svg class="treat-drip" viewBox="0 0 1440 58" preserveAspectRatio="none" aria-hidden="true"><path transform="matrix(-1 0 0 1 1440 0)" d="M0 0H1440V20C1404 20 1400 44 1376 44S1346 18 1310 18 1262 30 1240 30 1204 14 1160 14 1118 54 1092 54 1062 16 1010 16 950 24 920 24 884 12 836 12 800 38 776 38 748 14 690 14 640 26 610 26 574 12 520 12 486 50 460 50 430 16 380 16 330 28 300 28 262 14 214 14 176 42 152 42 122 16 80 16 30 24 0 24Z"/></svg>
+    <div class="treat-word" aria-hidden="true">Classic</div>
+    <div class="treat-wash" aria-hidden="true"><svg class="treat-lip" viewBox="0 0 1440 54" preserveAspectRatio="none"><path d="M0 54V30C120 6 210 4 330 22S560 50 700 34 930 2 1080 12 1330 44 1440 24V54Z"/></svg></div>
+    <div class="treat-stage" tabindex="0" role="slider" aria-label="Turn the cup" aria-valuemin="0" aria-valuemax="359" aria-valuenow="354" aria-valuetext="Front"></div>
+    <div class="wrap treat-top">
+      <h3 id="lemon-title">Lemonade chills</h3>
+      <p class="treat-price">Each <b data-price>250</b> birr</p>
+    </div>
+    <div class="treat-spot"><div class="treat-flat" aria-hidden="true"></div></div>
+    <div class="treat-milk">
+      <svg class="treat-lip" viewBox="0 0 1440 54" preserveAspectRatio="none" aria-hidden="true"><path d="M0 54V22C40 6 92 8 128 24 168 2 236 4 268 26 316 12 372 16 402 34 452 20 520 24 556 38 612 28 676 30 716 40 772 28 838 30 872 38 916 20 990 18 1026 32 1066 10 1130 10 1164 26 1202 4 1272 4 1306 22 1348 6 1410 6 1440 18V54Z"/></svg>
+      <div class="wrap treat-bar">
+        <div class="treat-flavors" role="group" aria-label="Lemonade flavors">
           <button type="button" data-lemon="classic" aria-pressed="true">Classic</button>
           <button type="button" data-lemon="red" aria-pressed="false">Red</button>
           <button type="button" data-lemon="green" aria-pressed="false">Green</button>
         </div>
-        <p class="drop-extras"><b>Made to refresh:</b> a bright lemonade chill in one standard cup.</p>
-        <a class="drop-poster" href="assets/lemonade-poster.webp" data-menu-poster data-poster-alt="Snow Bar lemonade menu: Classic Lemonade 250 birr, Red Lemonade 280 birr, Green Lemonade 280 birr">See the lemonade menu →</a>
-      </article>
+        <div class="treat-act needs3d">
+          <button class="btn btn-bite btn-sip" type="button" data-sip>Hold to sip</button>
+          <p class="treat-hint" aria-live="polite">Pouring your lemonade.</p>
+        </div>
+        <ul class="treat-list" aria-label="Lemonade prices">
+          <li>Classic <span>250 birr</span></li>
+          <li>Red <span>280 birr</span></li>
+          <li>Green <span>280 birr</span></li>
+        </ul>
+        <div class="treat-foot">
+          <p>One standard cup.</p>
+          <a href="assets/lemonade-poster.webp" data-menu-poster data-poster-alt="Snow Bar lemonade menu: Classic Lemonade 250 birr, Red Lemonade 280 birr, Green Lemonade 280 birr">See the lemonade menu</a>
+        </div>
+      </div>
     </div>
-  </div>
+  </article>
+  <svg class="treat-end" viewBox="0 0 1440 58" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H1440V20C1404 20 1400 44 1376 44S1346 18 1310 18 1262 30 1240 30 1204 14 1160 14 1118 54 1092 54 1062 16 1010 16 950 24 920 24 884 12 836 12 800 38 776 38 748 14 690 14 640 26 610 26 574 12 520 12 486 50 460 50 430 16 380 16 330 28 300 28 262 14 214 14 176 42 152 42 122 16 80 16 30 24 0 24Z"/></svg>
 </section>
 
 <section class="stackers" id="play" aria-labelledby="play-title">
@@ -644,7 +734,7 @@ footer .tag{font-family:var(--f-display);font-size:1.6rem;color:#fff}
 </footer>
 
 <script src="three.min.js"></script>
-<script src="product3d.js"></script>
+<script src="treats.js"></script>
 <script>
 /* ---------- 3D cone: cup with the logo, icy dome with flavor stripes ---------- */
 function makeCone3D(host, opts = {}){
@@ -1130,34 +1220,9 @@ const FLAVORS = [
 const PRICE = {classic:{small:150,large:200}, signature:{small:180,large:250}};
 const ADDONS = {choc:{name:"Chocolate Syrup",price:50,c:"#1F0D05"}, milk:{name:"Condensed Milk",price:50,c:"#F1D9A2"}, caramel:{name:"Caramel",price:50,c:"#BD7B42"}};
 
-// New-release explorers: one product at a time, with visual previews rather than a mix builder.
-const POPS = {
-  oreo:{name:"Oreo",index:0},
-  vanilla:{name:"Vanilla",index:1},
-  biscoff:{name:"Biscoff",index:2}
-};
-const LEMONADES = {
-  classic:{name:"Classic Lemonade",price:250,index:0},
-  red:{name:"Red Lemonade",price:280,index:1},
-  green:{name:"Green Lemonade",price:280,index:2}
-};
-const popPreview = makeProduct3D(document.getElementById("pop3d"),document.getElementById("popStage"),document.getElementById("popFallback"),"assets/popsicles-cutouts.webp","pop");
-const lemonPreview = makeProduct3D(document.getElementById("lemon3d"),document.getElementById("lemonStage"),document.getElementById("lemonFallback"),"assets/lemonades-cutouts.webp","lemon");
-document.querySelectorAll("[data-pop]").forEach(button => button.addEventListener("click", () => {
-  const id = button.dataset.pop, item = POPS[id];
-  popPreview.set(item.index);
-  document.getElementById("popName").textContent = item.name;
-  document.getElementById("popStage").setAttribute("aria-label", item.name + " popsicle 3D preview; use left and right arrows to rotate");
-  document.querySelectorAll("[data-pop]").forEach(b => b.setAttribute("aria-pressed", b === button));
-}));
-document.querySelectorAll("[data-lemon]").forEach(button => button.addEventListener("click", () => {
-  const id = button.dataset.lemon, item = LEMONADES[id];
-  lemonPreview.set(item.index);
-  document.getElementById("lemonName").textContent = item.name;
-  document.getElementById("lemonPrice").textContent = item.price + " birr";
-  document.getElementById("lemonStage").setAttribute("aria-label", item.name + " 3D preview; use left and right arrows to rotate");
-  document.querySelectorAll("[data-lemon]").forEach(b => b.setAttribute("aria-pressed", b === button));
-}));
+// The popsicle and lemonade scenes live in treats.js
+Treats.pops(document.getElementById("pops"));
+Treats.lemons(document.getElementById("lemons"));
 
 // Menu lists
 for (const f of FLAVORS){
