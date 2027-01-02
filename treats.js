@@ -11,9 +11,11 @@ const picture = src => new Promise((done, fail) => { const i = new Image(); i.on
 const sound = name => { if (window.Sound) Sound.play(name); };
 
 // Soft random texture, used by every shader here.
+// Eight corners of noise at once: four to a vector, which is quicker to draw and much quicker for a browser to get ready.
 const NOISE_GLSL = `float dice(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
-float grain(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 e=vec2(1.,0.);
-  return mix(mix(mix(dice(i),dice(i+e.xyy),f.x),mix(dice(i+e.yxy),dice(i+e.xxy),f.x),f.y),mix(mix(dice(i+e.yyx),dice(i+e.xyx),f.x),mix(dice(i+e.yxx),dice(i+e.xxx),f.x),f.y),f.z);}`;
+vec4 dice4(vec4 x,vec4 y,vec4 z){x=fract(x*.1031);y=fract(y*.1031);z=fract(z*.1031);vec4 d=x*(z+31.32)+y*(y+31.32)+z*(x+31.32);return fract((x+y+2.*d)*(z+d));}
+float grain(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec4 x=i.x+vec4(0.,1.,0.,1.),y=i.y+vec4(0.,0.,1.,1.);
+  vec4 a=mix(dice4(x,y,vec4(i.z)),dice4(x,y,vec4(i.z+1.)),f.z);vec2 b=mix(a.xz,a.yw,f.x);return mix(b.x,b.y,f.y);}`;
 
 /* ---------- the popsicle's shape ---------- */
 // One formula describes the molded ice: below zero is inside. The same formula runs in the shaders,
@@ -39,18 +41,18 @@ function normalAt(x, y, z) {
   const e = .004, n = [bodyAt(x + e, y, z) - bodyAt(x - e, y, z), bodyAt(x, y + e, z) - bodyAt(x, y - e, z), bodyAt(x, y, z + e) - bodyAt(x, y, z - e)];
   const l = Math.hypot(...n) || 1; return n.map(v => v / l);
 }
-function bodyGeometry(segments) {
-  const half = [BODY.w, BODY.h, BODY.d], core = [.24, .8, .03], position = [], normal = [], index = [];
+async function bodyGeometry(segments) {
+  const half = [BODY.w, BODY.h, BODY.d], core = [.24, .8, .03], position = [], normal = [], index = [], rest = makeRest();
   for (let face = 0; face < 6; face++) {
     const axis = face >> 1, sign = face % 2 ? 1 : -1, u = (axis + 1) % 3, v = (axis + 2) % 3, start = position.length / 3;
-    for (let j = 0; j <= segments; j++) for (let i = 0; i <= segments; i++) {
+    for (let j = 0; j <= segments; j++) { if (rest.due()) await rest(); for (let i = 0; i <= segments; i++) {
       const p = [0, 0, 0]; p[axis] = sign * half[axis]; p[u] = (i / segments * 2 - 1) * half[u]; p[v] = (j / segments * 2 - 1) * half[v];
       const c = p.map((value, k) => clamp(value, -core[k], core[k])), way = p.map((value, k) => value - c[k]), l = Math.hypot(...way);
       let near = 0, far = 1.6;
       for (let n = 0; n < 24; n++) { const t = (near + far) / 2, q = c.map((value, k) => value + way[k] / l * t); if (bodyAt(...q) < 0) near = t; else far = t; }
       const q = c.map((value, k) => value + way[k] / l * near);
       position.push(...q); normal.push(...normalAt(...q));
-    }
+    } }
     for (let j = 0; j < segments; j++) for (let i = 0; i < segments; i++) {
       const a = start + j * (segments + 1) + i, b = a + 1, c = a + segments + 1, d = c + 1;
       index.push(...(sign > 0 ? [a, b, d, a, d, c] : [a, d, b, a, c, d]));
@@ -90,23 +92,26 @@ const BITES = 6, FULL = .34, RUN = 1.05;
 const cut = {
   bites: { value: Array.from({ length: BITES }, () => new THREE.Vector4(0, 0, 0, 0)) }, ways: { value: Array.from({ length: BITES }, () => new THREE.Vector3(0, 0, -1)) },
   eye: { value: new THREE.Vector3() }, pour: { value: new THREE.Vector3(9, 0, 0) },                                  // pour: how low the sauce is, how long its drips are, and if an older sauce lies under it
-  sauce: { value: new THREE.Color() }, under: { value: new THREE.Color() }
+  sauce: { value: new THREE.Color() }, under: { value: new THREE.Color() },
+  old: { value: new THREE.Vector3(0, 0, FULL) }                                                                    // how many bites the sauce has run into, the same for the older sauce, and how low that one is
 };
 const CUT_GLSL = `
-uniform vec4 bites[${BITES}];uniform vec3 ways[${BITES}];uniform vec3 pour,sauce,under;
+uniform vec4 bites[${BITES}];uniform vec3 ways[${BITES}];uniform vec3 pour,sauce,under,old;
 ${NOISE_GLSL}
 float nearBite(vec3 p){float d=9.;for(int i=0;i<${BITES};i++){if(bites[i].w<=0.)break;d=min(d,length((p-bites[i].xyz)*vec3(1.,1.,.55))-bites[i].w-.04);}return d;}
-float biteAt(vec3 p){
-  float d=9.;
+// how far the nearest bite is, and which one it is
+vec2 cutAt(vec3 p){
+  float d=9.,which=9.;
   for(int i=0;i<${BITES};i++){
     if(bites[i].w<=0.)break;
-    vec3 v=p-bites[i].xyz;v.z*=.55;float off=length(v)-bites[i].w;if(off>.1){d=min(d,off-.05);continue;}
+    vec3 v=p-bites[i].xyz;v.z*=.55;float off=length(v)-bites[i].w;if(off>.1){if(off-.05<d){d=off-.05;which=float(i);}continue;}
     vec3 a=ways[i],s=normalize(cross(a,abs(a.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),t=cross(a,s);
     vec2 q=vec2(dot(v,s),dot(v,t));
-    d=min(d,off-.085*abs(sin(atan(q.y,q.x+1e-5)*4.5))*min(length(q),.6));                          // the wavy edge teeth leave
+    off-=.085*abs(sin(atan(q.y,q.x+1e-5)*4.5))*min(length(q),.6);if(off<d){d=off;which=float(i);}      // the wavy edge teeth leave
   }
-  return d;
+  return vec2(d,which);
 }
+float biteAt(vec3 p){return cutAt(p).x;}
 float lineAt(vec3 p,float low,float run){
   float a=atan(p.z*1.7,p.x),d=.5+.5*sin(a*13.+1.9*sin(a*2.+.6)),e=.5+.5*sin(a*5.+2.1);
   return low-run*d*d*(.12+.88*e*e)-.05*sin(a*4.+.8);
@@ -115,7 +120,9 @@ float coat(vec3 p,float low,float run){
   float up=p.y-lineAt(p,low,run),bead=(up-.09)/.07;
   return smoothstep(0.,.09,up)*(.04+.03*exp(-bead*bead)*step(.01,run));
 }
-float sauceAt(vec3 p){if(pour.x>5.)return 0.;return max(coat(p,pour.x,pour.y),pour.z>.5?coat(p,${FULL},${RUN})*.96:0.);}
+float sauceAt(vec3 p){if(pour.x>5.)return 0.;return max(coat(p,pour.x,pour.y),pour.z>.5?coat(p,old.z,${RUN})*.96:0.);}
+// Sauce runs into the bites that were there when it was poured. A later bite shows fresh ice.
+vec4 wetAt(vec3 p){float n=cutAt(p).y,now=pour.x<5.&&n<old.x?coat(p,pour.x,pour.y):0.,before=pour.z>.5&&n<old.y?coat(p,old.z,${RUN}):0.;return vec4(now>.012?sauce:under,smoothstep(.006,.022,max(now,before)));}
 vec3 sauceColor(vec3 p){return pour.z>.5&&p.y<lineAt(p,pour.x,pour.y)+.02?under:sauce;}
 `;
 const shared = s => { for (const k in cut) s.uniforms[k] = cut[k]; };
@@ -132,13 +139,13 @@ function shadowOf(crumb) {
 
 /* ---------- studio light ---------- */
 // `white` takes the blue out of the lamps, for clear things that would mirror it on a background of another color.
-function studio(renderer, white) {
+function studio(white) {
   const room = new THREE.Scene(), box = new THREE.BoxGeometry(), lamp = (x, y, z, w, h, d, color, power) => {
     const m = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: linear(white ? 0xffffff : color).multiplyScalar(power), side: THREE.DoubleSide })); m.position.set(x, y, z); m.scale.set(w, h, d); room.add(m);
   };
   const shell = new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ color: linear(white ? 0xb9b9b9 : 0x8fbfe6).multiplyScalar(.55), side: THREE.BackSide })); room.add(shell);
   lamp(-7, 7, 6, 6, 6, .2, 0xffffff, 7); lamp(8, 3, 4, .2, 9, 4, 0xdff3ff, 5); lamp(0, 11, 0, 9, .2, 9, 0xffffff, 3); lamp(0, -10, 2, 12, .2, 12, 0xbfe6ff, 1.1); lamp(-9, 0, -6, .2, 10, 4, 0x7fd0ff, 4);
-  const maker = new THREE.PMREMGenerator(renderer), light = maker.fromScene(room, .035).texture; maker.dispose(); return light;
+  return room;
 }
 
 /* ---------- one popsicle ---------- */
@@ -151,7 +158,7 @@ const pause = () => new Promise(done => setTimeout(done));                      
 let shape = null;
 async function makePop(name, few) {
   const flavor = FLAVORS[name], group = new THREE.Group(), random = seeded(771), skin = await picture(flavor.skin);
-  if (!shape) { shape = bodyGeometry(few ? 40 : 64); await pause(); }
+  if (!shape) { shape = await bodyGeometry(few ? 40 : 64); await pause(); }
   const geometry = shape;
   // Where the poster is dark, crumbs are thick. Read that from a small, soft copy.
   const guide = document.createElement("canvas"); guide.width = 48; guide.height = 96;
@@ -171,7 +178,7 @@ async function makePop(name, few) {
       vec3 shell=sRGBToLinear(texture2D(skin,at)).rgb*part.z+sRGBToLinear(texture2D(skin,side)).rgb*part.x+(vAt.y>0.?1.:0.)*sRGBToLinear(texture2D(skin,end)).rgb*part.y+(vAt.y>0.?0.:1.)*cream*part.y;
       diffuseColor.rgb*=shell;
       #ifdef BITTEN
-      vec3 deep=vAt;bool bitten=biteAt(vAt)<0.;gl_FragDepthEXT=gl_FragCoord.z;
+      vec3 deep=vAt;vec4 wet=vec4(0.);bool bitten=biteAt(vAt)<0.;gl_FragDepthEXT=gl_FragCoord.z;
       if(bitten){
         vec3 way=normalize(vAt-eye);
         for(int i=0;i<48;i++){float d=-biteAt(deep);if(d<.002)break;deep+=way*max(d*.85,.004);}
@@ -181,17 +188,19 @@ async function makePop(name, few) {
         diffuseColor.rgb=mix(inner*(.8+.26*soft),speck,smoothstep(.78,.86,grain(deep*58.+7.))*.7);
         diffuseColor.rgb=mix(diffuseColor.rgb,sauceAt(deep)>.02?sauceColor(deep):crust,smoothstep(-.045,-.012,ice));
         diffuseColor.rgb*=mix(1.,.74,smoothstep(.0,.3,-ice));
+        wet=wetAt(deep);diffuseColor.rgb=mix(diffuseColor.rgb,wet.rgb*mix(1.12,.9,smoothstep(.0,.3,-ice)),wet.a);
       }
       #endif
 `).replace("#include <normal_fragment_begin>", `#include <normal_fragment_begin>
       #ifdef BITTEN
       if(bitten){vec2 e=vec2(.006,0.);vec3 n=vec3(biteAt(deep+e.xyy)-biteAt(deep-e.xyy),biteAt(deep+e.yxy)-biteAt(deep-e.yxy),biteAt(deep+e.yyx)-biteAt(deep-e.yyx));
-        n=normalize(n)+(vec3(grain(deep*17.),grain(deep*17.+9.),grain(deep*17.+21.))-.5)*.9;normal=normalize(-(modelViewMatrix*vec4(n,0.)).xyz);geometryNormal=normal;}
+        n=normalize(n)+(vec3(grain(deep*17.),grain(deep*17.+9.),grain(deep*17.+21.))-.5)*mix(.9,.16,wet.a);normal=normalize(-(modelViewMatrix*vec4(n,0.)).xyz);geometryNormal=normal;}
       #endif
 `)
-      .replace("#include <emissivemap_fragment>", "\n#ifdef BITTEN\ntotalEmissiveRadiance+=diffuseColor.rgb*(bitten?.24:.09);\n#else\ntotalEmissiveRadiance+=diffuseColor.rgb*.09;\n#endif\n");
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n#ifdef BITTEN\nroughnessFactor=mix(roughnessFactor,.2,wet.a);\n#endif\n")
+      .replace("#include <emissivemap_fragment>", "\n#ifdef BITTEN\ntotalEmissiveRadiance+=diffuseColor.rgb*(bitten?mix(.24,.14,wet.a):.09);\n#else\ntotalEmissiveRadiance+=diffuseColor.rgb*.09;\n#endif\n");
   };
-  const whole = ice(false), eaten = ice(true), body = new THREE.Mesh(geometry, eaten); body.customDepthMaterial = shadowOf(false);
+  const whole = ice(false), eaten = ice(true), body = new THREE.Mesh(geometry, eaten); body.customDepthMaterial = shadowOf(false); body.userData.also = [whole];      // it changes into this one while nobody has bitten
   body.castShadow = body.receiveShadow = true; group.add(body);
 
   const place = scatter(geometry, random), dummy = new THREE.Object3D(), up = new THREE.Vector3(0, 0, 1), way = new THREE.Vector3();
@@ -209,9 +218,9 @@ async function makePop(name, few) {
   };
   const [from, to, base] = flavor.where;
   const add = async (count, shape, low, high, sink) => {
-    const found = [[], [], []]; let n = 0;                                                        // front, back, edges
+    const found = [[], [], []], rest = makeRest(); let n = 0;                                                        // front, back, edges
     for (let tries = 0; n < count && tries < count * 12; tries++) {
-      if (tries % 700 === 699) await pause();
+      if (rest.due()) await rest();
       const at = place(), out = normalAt(...at), dark = coverAt(at, out);
       if (random() > smooth(from, to, dark) * (at[1] < -1.12 ? base : 1) + .02) continue;          // the flat bottom stays creamy
       const size = mix(low, high, Math.pow(random(), 1.7)), lift = (random() - sink) * size + smooth(.6, .85, dark) * random() * .022;
@@ -255,7 +264,7 @@ function makeStick() {
   const w = .17, s = new THREE.Shape(); s.moveTo(-w, 1.12); s.lineTo(-w, -.62 + w); s.absarc(0, -.62 + w, w, Math.PI, Math.PI * 2, false); s.absarc(0, 1.12, w, 0, Math.PI, false);
   const shape = new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: true, bevelThickness: .016, bevelSize: .016, bevelSegments: 3, curveSegments: 20 }); shape.translate(0, 0, -.025);
   const stick = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: .004, roughness: .72, envMapIntensity: .45 }));
-  stick.position.y = -1.2; stick.castShadow = stick.receiveShadow = true; return stick;
+  stick.position.y = -1.2; stick.castShadow = stick.receiveShadow = true; stick.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); return stick;
 }
 
 /* ---------- ingredients that float around ---------- */
@@ -290,7 +299,7 @@ function round(size, teeth, bitten) {
   });
 }
 function cookie(map, bitten) {
-  const g = new THREE.Group(), top = slab(round(1, 44, bitten), .1, .03, map), back = slab(round(1, 44, bitten), .1, .03, map), cream = slab(round(.93, 0, bitten), .12, .03, null, linear(0xfff8ee));
+  const g = new THREE.Group(), top = slab(round(1, 44, bitten), .1, .03, map), back = top.clone(), cream = slab(round(.93, 0, bitten), .12, .03, null, linear(0xfff8ee));
   top.position.z = .17; back.position.z = -.17; back.rotation.x = 0; g.add(top, back, cream); return g;
 }
 function biscuit(map, broken) {
@@ -329,10 +338,10 @@ function flower() {
 // Where each piece rests, as a share of the view: x, y, depth, size, and whether phones keep it.
 const PIECES = {
   oreo: () => { const map = pressed("#33201a", "#170c09", "#5d4238"), chunk = new THREE.MeshStandardMaterial({ color: linear(0x2f1a13), roughness: .7, flatShading: true });
-    return [[cookie(map), -.66, .06, -.6, .4, 1], [cookie(map, true), .64, -.02, .3, .4, 1], [cookie(map), .74, .62, -2.2, .34, 1], [cookie(map, true), -.84, -.3, .5, .27, 0], ...lumps(chunk)]; },
+    const whole = cookie(map), bitten = cookie(map, true); return [[whole, -.66, .06, -.6, .4, 1], [bitten, .64, -.02, .3, .4, 1], [whole.clone(), .74, .62, -2.2, .34, 1], [bitten.clone(), -.84, -.3, .5, .27, 0], ...lumps(chunk)]; },
   vanilla: () => [[flower(), -.62, .04, .3, .5, 1], [pods(), .62, .05, -.4, .62, 1], [flower(), .76, .6, -1.6, .34, 1], [pods(), -.84, -.02, -1.8, .5, 0], [flower(), .5, -.36, .8, .2, 0]],
   biscoff: () => { const map = pressed("#a45a16", "#6d360a", "#c98137", true), chunk = new THREE.MeshStandardMaterial({ color: linear(0x99520f), roughness: .8, flatShading: true });
-    return [[biscuit(map), -.66, .04, .1, .5, 1], [biscuit(map, true), .64, -.06, .4, .5, 1], [biscuit(map), .74, .56, -2, .42, 1], [biscuit(map, true), -.84, -.3, .4, .32, 0], ...lumps(chunk)]; }
+    const whole = biscuit(map), broken = biscuit(map, true); return [[whole, -.66, .04, .1, .5, 1], [broken, .64, -.06, .4, .5, 1], [whole.clone(), .74, .56, -2, .42, 1], [broken.clone(), -.84, -.3, .4, .32, 0], ...lumps(chunk)]; }
 };
 const lumps = m => [[-.36, .4, -1, .075, 1], [.4, .38, .6, .06, 1], [-.36, -.2, 1, .055, 1], [.88, .2, .4, .085, 0], [-.9, .58, -.5, .07, 0], [.34, .78, -1.2, .05, 0]].map((at, n) => [new THREE.Mesh(crumbGeometry(1, n * 5.7), m), ...at]);
 
@@ -509,33 +518,134 @@ function floats() {
 }
 Object.keys(DRINKS).forEach(name => { PIECES[name] = floats; });
 
+/* ---------- getting materials ready without a freeze ---------- */
+// Set while the snow cone is on its way, so heavier work can wait until it has landed.
+const flight = { until: 0, get on() { return performance.now() < this.until; } };
+const beat = () => new Promise(done => { const t = setTimeout(done, 90); requestAnimationFrame(() => { clearTimeout(t); done(); }); });      // the next frame, also in a hidden tab
+// Some steps can't be split, so they wait until the page stands still. Nobody sees them then.
+let scrolled = -1e4; addEventListener("scroll", () => { scrolled = performance.now(); }, { passive: true });
+const quiet = async () => { const from = performance.now(); do await beat(); while ((flight.on || performance.now() - scrolled < 180) && performance.now() - from < 8000); };
+const rested = async most => { const from = performance.now(); do await beat(); while (performance.now() - scrolled < 180 && performance.now() - from < most); };      // only the visitor's own scrolling counts
+const landed = async () => { for (const from = performance.now(); flight.on && performance.now() - from < 6000;) await beat(); };
+// Long work is done in bites that fit in one frame: when rest.due(), wait for the next one.
+const makeRest = (from = performance.now()) => Object.assign(async () => { await landed(); await beat(); from = performance.now(); }, { due: () => performance.now() - from > 8 });
+// The first time something is drawn, the page stands still until the graphics card has built its shaders, and the page only waits
+// because three.js asks about them. So whoever asks too early is turned away here, and comes back when they are done.
+const EARLY = {}, sleep = ms => new Promise(done => setTimeout(done, ms));
+// Have three.js look at a material again before it is drawn: its program may not have been done yet, or belong to other lights.
+const forget = m => { const kept = engine.renderer.properties.get(m); kept.__version = undefined; kept.lightsStateVersion = -1; };
+const asking = (work, waiting) => {
+  const { gl, later } = engine, { properties } = engine.renderer, real = gl.getProgramParameter, get = properties.get, met = new Set(); if (!later) return work();
+  properties.get = o => { if (o.isMaterial) met.add(o); return get.call(properties, o); };
+  gl.getProgramParameter = (p, what) => { if (what === gl.ACTIVE_UNIFORMS && !gl.isContextLost() && !real.call(gl, p, later.COMPLETION_STATUS_KHR)) { waiting.add(p); throw EARLY; } return real.call(gl, p, what); };
+  try { return work(); } catch (e) { for (const m of met) forget(m); throw e; } finally { delete gl.getProgramParameter; properties.get = get; }
+};
+// Wait until no more than `few` are still being built.
+const finished = async (waiting, few = 0) => {
+  const { gl, later, round } = engine, from = performance.now(); if (waiting.round !== round) { if (waiting.round !== undefined) waiting.clear(); waiting.round = round; }      // what was lost with the graphics never gets done
+  while (engine.round === round && performance.now() - from < 20000 && !gl.isContextLost() && [...waiting].filter(p => !gl.getProgramParameter(p, later.COMPLETION_STATUS_KHR) || void waiting.delete(p)).length > few) await sleep(12); };
+const patiently = async work => { for (let n = 0; n < 12; n++) { const waiting = new Set(); try { return asking(work, waiting); } catch (e) { if (e !== EARLY) throw e; } await finished(waiting); } return work(); };
+
+/* ---------- one engine for the whole page ---------- */
+// Starting the graphics takes a browser long, and every engine needs its own copy of everything. So all the scenes share one.
+// It draws out of sight, and each scene copies its own picture from there.
+let engine = null; const stages = new Set();
+function startEngine() {
+  if (engine !== null) return engine; engine = false;
+  let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return engine; }
+  const gl = renderer.getContext(); if (!gl) return engine;
+  // materials only need to know what kind of light there will be, so they don't have to wait for it
+  const dim = new THREE.DataTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat); dim.mapping = THREE.CubeUVReflectionMapping; dim.encoding = THREE.RGBEEncoding;
+  renderer.setPixelRatio(1); renderer.setClearColor(0, 0); renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.debug.checkShaderErrors = false; renderer.setScissorTest(true);
+  const canvas = renderer.domElement, lamps = {}, size = { w: 0, h: 0 }; let later = gl.getExtension("KHR_parallel_shader_compile");
+  engine = {
+    renderer, gl, canvas, dim, round: 0, get later() { return later; },
+    // as large as the largest scene needs
+    fit() { let w = 1, h = 1; for (const s of stages) { w = Math.max(w, s.canvas.width); h = Math.max(h, s.canvas.height); } if (w > size.w || h > size.h || w * h < size.w * size.h * .6) { size.w = w; size.h = h; renderer.setSize(w, h, false); } },
+    // the studio light, once for everybody
+    light(white) { return lamps[+!!white] || (lamps[+!!white] = shine(white).catch(e => { delete lamps[+!!white]; throw e; })); }
+  };
+  const graphics = async back => {
+    const mine = ++engine.round, over = () => mine !== engine.round || gl.isContextLost();      // lost again while it was coming back
+    if (!back) { for (const s of stages) { s.gone = true; if (s.show) s.show(); } return; }
+    later = gl.getExtension("KHR_parallel_shader_compile"); for (const k in lamps) delete lamps[k]; renderer.setScissorTest(true);
+    // what the visitor is looking at comes back first, and what nobody needs yet comes last
+    const all = [...stages].sort((a, b) => b.seen - a.seen); for (const s of all) s.waiting = true;
+    for (const s of all) { s.lit = s.relight(); s.hurry = s.seen; await s.prepare(); s.hurry = false; if (over()) return; s.gone = false; if (s.show) s.show(); }
+    for (const s of all) { await s.prepare(); if (over()) return; }
+  };
+  canvas.addEventListener("webglcontextlost", () => graphics(false)); canvas.addEventListener("webglcontextrestored", () => graphics(true));
+  return engine;
+}
+async function shine(white) {
+  const { renderer } = engine, room = studio(white), view = new THREE.PerspectiveCamera(), paper = new THREE.WebGLRenderTarget(1, 1, { encoding: THREE.RGBEEncoding });
+  const setup = work => () => { renderer.shadowMap.enabled = false; renderer.toneMapping = THREE.NoToneMapping; renderer.outputEncoding = THREE.LinearEncoding; renderer.setRenderTarget(paper); try { return work(); } finally { renderer.setRenderTarget(null); renderer.autoClear = true; } };
+  for (const m of room.children) await patiently(setup(() => renderer.compile(m, view)));
+  const maker = await patiently(setup(() => new THREE.PMREMGenerator(renderer))); await beat();
+  const light = setup(() => maker.fromScene(room, .035))().texture; maker.dispose(); paper.dispose(); return light;
+}
+// The very first time something is drawn, the graphics card stops everything for a moment. So each piece is drawn by itself once, out of sight.
+const alone = (stage, object, m) => {
+  const { renderer } = engine, { scene, camera } = stage, solo = new THREE.Scene(), was = [object.material, object.visible, object.frustumCulled]; solo.autoUpdate = false; solo.environment = scene.environment;
+  solo.children = [...scene.children.filter(o => o.isLight), object]; object.material = m; object.visible = true; object.frustumCulled = false;
+  stage.enter(); renderer.setViewport(0, 0, 4, 4); renderer.setScissor(0, 0, 4, 4); renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;
+  try { renderer.render(solo, camera); } finally { [object.material, object.visible, object.frustumCulled] = was; forget(m); }
+};
+// Get everything in `roots` ready to draw. Each piece gets a frame of its own, or the page would stutter while someone scrolls.
+// In a `hurry` they go together: that is for the first cone, while its picture is still standing in, and what it has no use for yet (`later`) is left out.
+async function prepare(stage, roots) {
+  const { renderer, later } = engine, { scene, camera, hurry } = stage, list = new Map(), textures = new Set();
+  const fresh = m => !renderer.properties.get(m).currentProgram, all = m => Array.isArray(m) ? m : [m];
+  // shadows are drawn with a material of their own, into a picture of their own, and before the lights are counted
+  const lamp = { isLight: true, castShadow: true, layers: camera.layers, color: new THREE.Color(0), intensity: 0 };
+  const shade = new THREE.WebGLRenderTarget(1, 1), use = (object, m) => {
+    stage.enter(); const one = Object.create(scene), dark = m === object.customDepthMaterial; one.traverse = visit => visit(Object.create(object, { material: { value: m } })); if (!dark) { renderer.compile(one, camera); return; }
+    one.traverseVisible = visit => visit(lamp); one.environment = null; renderer.setRenderTarget(shade); try { renderer.compile(one, camera); } finally { renderer.setRenderTarget(null); }
+  };
+  const visit = o => { if (hurry && o.userData.later && !o.visible) return; look(o); o.children.forEach(visit); }, look = o => { if (!o.material) return; for (const m of [...all(o.material), ...(o.userData.also || [])]) { if (fresh(m) && !list.has(m)) list.set(m, o); for (const k of ["map", "bumpMap", "emissiveMap"]) if (m[k] && m[k].image) textures.add(m[k]); } const d = o.customDepthMaterial; if (d && stage.shadows && fresh(d)) list.set(d, o); };
+  roots.forEach(visit);
+  const waiting = new Set(), rest = makeRest(), pause = () => !hurry || rest.due();
+  if (later) { for (const [m, o] of list) { if (pause()) await rest(); if (!hurry) await finished(waiting, 2); if (fresh(m)) try { asking(() => use(o, m), waiting); } catch (e) { if (e !== EARLY) throw e; } } await finished(waiting); }
+  for (const [m, o] of list) { if (!fresh(m)) continue; if (pause()) await rest(); await patiently(() => use(o, m)); forget(m); }
+  shade.dispose();
+  for (const t of textures) if (!renderer.properties.get(t).__webglTexture) { if (pause()) await rest(); renderer.initTexture(t); }
+  await stage.lit; scene.updateMatrixWorld();
+  for (const [m, o] of list) { if (m === o.customDepthMaterial) continue; if (pause()) await (hurry ? rest() : quiet()); await patiently(() => alone(stage, o, m)); }
+}
+
 /* ---------- a stage to show a treat on ---------- */
 // The picture fills `host`; the treat itself is fitted to `spot`, a plain element the page lays out.
 // `o` says how big the treat is, how it starts out, and whether it stands still.
 // `spot` can also be a function that returns a moving box, for a treat that travels.
 function makeStage(host, spot, o = {}) {
-  let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (e) { return null; }
-  if (!renderer.getContext()) return null;
-  renderer.setClearColor(0, 0); renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = o.vivid ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .98;
-  renderer.shadowMap.enabled = !o.vivid; renderer.shadowMap.type = THREE.PCFSoftShadowMap; host.appendChild(renderer.domElement);
+  if (!startEngine()) return null; const { renderer } = engine, canvas = document.createElement("canvas"), paper = canvas.getContext("2d"); if (!paper) return null; paper.globalCompositeOperation = "copy"; host.appendChild(canvas);
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24, 1, .1, 40), turn = new THREE.Group(); camera.position.set(0, 0, 8.4); scene.add(turn);
-  scene.environment = studio(renderer, o.white);
   const key = new THREE.DirectionalLight(0xffefdf, o.vivid ? .5 : 1.4); key.castShadow = !o.vivid;
   key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0006; key.shadow.normalBias = .012; key.shadow.radius = 2.5; scene.add(key, key.target);
   scene.add(new THREE.HemisphereLight(0xfff4ec, 0xe9d5cc, o.vivid ? .3 : .5));
   const rim = new THREE.DirectionalLight(o.white ? 0xffffff : 0xbfe9ff, o.vivid ? .3 : .9); rim.position.set(4, 1.5, -4); scene.add(rim);
 
-  const stage = { host, renderer, scene, camera, turn, size: 1, home: new THREE.Vector3(), view: { w: 1, h: 1 }, look: { x: 0, y: 0, in: false }, pose: { yaw: -.42, pitch: -.3, spin: 0, held: false, ...o.pose }, each: [], strain: 0, seen: true };
+  const stage = { host, renderer, canvas, scene, camera, turn, size: 1, home: new THREE.Vector3(), view: { w: 1, h: 1 }, look: { x: 0, y: 0, in: false }, pose: { yaw: -.42, pitch: -.3, spin: 0, held: false, ...o.pose }, each: [], strain: 0, seen: true, waiting: true, preparing: 0, gone: engine.gl.isContextLost() };
+  stage.shadows = !o.vivid; stages.add(stage); scene.environment = engine.dim;
+  stage.relight = () => engine.light(o.white).then(light => { scene.environment = light; if (stage.lamps) return stage.lamps(); }); stage.lit = stage.relight(); stage.lit.catch(() => {});
+  stage.drop = () => { stage.draw = () => {}; stage.seen = false; stages.delete(stage); canvas.remove(); };
+  // the engine is shared, so every scene sets it up its own way first
+  stage.enter = () => { renderer.setRenderTarget(null); renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = o.vivid ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .98; renderer.shadowMap.enabled = !o.vivid; renderer.setViewport(0, 0, canvas.width, canvas.height); renderer.setScissor(0, 0, canvas.width, canvas.height); };
   const fit = () => {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
     const sharp = Math.min(devicePixelRatio || 1, 2, Math.sqrt(2.3e6 / (w * h))) * [1, 1, .8, .62][stage.strain];
-    renderer.setPixelRatio(sharp); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    const pw = Math.floor(w * sharp), ph = Math.floor(h * sharp); if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; paper.globalCompositeOperation = "copy"; paper.imageSmoothingEnabled = false; } engine.fit(); camera.aspect = w / h; camera.updateProjectionMatrix();
     place(); if (stage.fitted) stage.fitted();
   };
+  // Get everything in `roots` ready to draw. Nothing shows until the whole scene has been through here once.
+  stage.prepare = async (...roots) => {
+    stage.preparing++; try { await prepare(stage, roots.length ? roots : [scene]); await stage.lit; if (!roots.length) { await (stage.hurry ? beat() : quiet()); await patiently(() => stage.draw(performance.now() / 1000, 0)); } } catch (e) { /* then it gets ready as it is drawn */ }
+    stage.preparing--; if (!roots.length) stage.waiting = false;
+  };
   const travels = typeof spot === "function";
-  const place = () => {
+  const place = dt => {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
-    const box = host.getBoundingClientRect(), at = travels ? spot() : spot.getBoundingClientRect(), unit = 2 * Math.tan(Math.PI / 15) * camera.position.z / h;      // world units in one pixel
+    const box = host.getBoundingClientRect(), at = travels ? spot(dt) : spot.getBoundingClientRect(), unit = 2 * Math.tan(Math.PI / 15) * camera.position.z / h;      // world units in one pixel
     stage.view.h = h * unit / 2; stage.view.w = w * unit / 2;
     stage.size = Math.min(at.height * unit / (o.tall || 3.02), at.width * unit / (o.wide || 2.1));
     stage.home.set((at.left + at.width / 2 - box.left - w / 2) * unit, (h / 2 - (at.top + at.height / 2 - box.top)) * unit + (o.up || .31) * stage.size, 0);
@@ -560,29 +670,27 @@ function makeStage(host, spot, o = {}) {
   host.addEventListener("pointerleave", () => { look.in = false; });
   if (o.hold) host.addEventListener("contextmenu", e => { if (e.pointerType !== "mouse") e.preventDefault(); });           // a long press is for sipping
 
-  new IntersectionObserver(es => { stage.seen = es[es.length - 1].isIntersecting; }, { rootMargin: "-80px 0px -4px" }).observe(host);   // the page's top bar hides the first 80px
-  let last = 0, slow = 0, frames = 0, shade = 0;
+  new IntersectionObserver(es => { stage.seen = es[es.length - 1].isIntersecting; }, { rootMargin: "-80px 0px -4px" }).observe(o.watch || host);   // the page's top bar hides the first 80px
+  let last = 0, slow = 0, frames = 0, shade = 0, awake = 0;
   const frame = now => {
-    requestAnimationFrame(frame); const gap = now - last; last = now; if (!stage.seen || document.hidden) { frames = slow = 0; return; }
-    // if the device can't keep up, soften the picture a step at a time
-    if (!stage.busy && gap < 250 && ++frames > 20) { slow += gap; if (frames === 65) { if (slow / 45 > 27 && stage.strain < 3) { stage.strain++; fit(); } frames = slow = 0; } }
+    requestAnimationFrame(frame); const gap = now - last; last = now; if (!stage.seen || document.hidden || stage.waiting) { frames = slow = 0; return; }
+    // if the device can't keep up, soften the picture a step at a time, but never while the treat is on its way
+    if (!stage.busy && !stage.preparing && !building && !flight.on && gap < 250 && ++frames > 20) { slow += gap; if (frames === 65) { if (slow / 45 > 27 && stage.strain < 3) { stage.strain++; fit(); } frames = slow = 0; } }
     stage.draw(now / 1000, Math.min(gap / 1000, .05));
   };
   stage.draw = (time, dt) => {
-    if (travels) place();
+    if (travels) place(dt);
+    awake = Math.min(1, awake + dt / 2); const sway = smooth(0, 1, awake);                              // starts from rest, exactly like the picture it takes over from
     if (!pose.held) { pose.yaw += pose.spin; pose.spin *= Math.pow(.95, dt * 60); }
-    turn.rotation.set(pose.pitch, pose.yaw + (calm ? 0 : Math.sin(time * .53) * .07), 0);
-    turn.position.copy(stage.home); if (!calm && !o.still) turn.position.y += Math.sin(time * .8) * .03; turn.scale.setScalar(stage.size);
+    turn.rotation.set(pose.pitch, pose.yaw + (calm ? 0 : Math.sin(time * .53) * .07 * sway), 0);
+    turn.position.copy(stage.home); if (!calm && !o.still) turn.position.y += Math.sin(time * .8) * .03 * sway; turn.scale.setScalar(stage.size);
     const ease = 1 - Math.pow(.94, dt * 60);
     look.sx = mix(look.sx || 0, look.in ? look.x : 0, ease); look.sy = mix(look.sy || 0, look.in ? look.y : 0, ease);
     key.position.set(-3 + look.sx * 3.2, 4.4 + look.sy * 1.6, 5.2).add(turn.position); key.target.position.copy(turn.position);
     for (const step of stage.each) step(time, dt);
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = !stage.strain || ++shade % (stage.strain + 1) === 0;       // tired devices refresh shadows less often
-    renderer.render(scene, camera);
+    stage.enter(); renderer.render(scene, camera); paper.drawImage(engine.canvas, 0, engine.canvas.height - canvas.height, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height); if (stage.after) stage.after();
   };
-  // if the browser takes the graphics away, show the poster cut-out until it gives them back
-  const graphics = back => { stage.gone = !back; if (back) scene.environment = studio(renderer, o.white); if (stage.show) stage.show(); };        // the studio light has to be painted again
-  renderer.domElement.addEventListener("webglcontextlost", () => graphics(false)); renderer.domElement.addEventListener("webglcontextrestored", () => graphics(true));
   requestAnimationFrame(frame); return stage;
 }
 // Pieces hang in the air, drift, and slide away from the pointer.
@@ -607,15 +715,18 @@ function makeDrift(stage) {
       const spin = p.speed.length() * dt * .9 + dt * .1 * bob; p.item.rotation.x += spin * p.roll[0]; p.item.rotation.y += spin * p.roll[1]; p.item.rotation.z += spin * p.roll[2];
     }
   });
-  return name => {
+  const make = name => {
+    if (sets[name]) return sets[name];
+    const random = seeded(name.length * 97 + 5);
+    sets[name] = PIECES[name]().map(([item, x, y, z, size, phone, near]) => { const holder = new THREE.Group(); holder.add(item); holder.rotation.set(-.35 + random() * .5, (x > 0 ? -1 : 1) * (.25 + random() * .4), random() * 1.4 - .7); if (near) holder.rotation.set(0, 0, near.turn); holder.visible = false; stage.scene.add(holder); return { item: holder, x, y, z, size, phone, near, phase: random() * 6.3, roll: [random() - .5, random() - .5, (random() - .5) * 1.4], at: new THREE.Vector3(), rest: new THREE.Vector3(), speed: new THREE.Vector3(), grow: 0 }; });
+    return sets[name];
+  };
+  const show = name => {                                                                                    // no name: everything leaves
     if (on) for (const p of on) { if (calm || !p.item.visible) p.item.visible = false; else { p.fade = 1; leaving.push(p); } }
-    if (!sets[name]) {
-      const random = seeded(name.length * 97 + 5);
-      sets[name] = PIECES[name]().map(([item, x, y, z, size, phone, near]) => { const holder = new THREE.Group(); holder.add(item); holder.rotation.set(-.35 + random() * .5, (x > 0 ? -1 : 1) * (.25 + random() * .4), random() * 1.4 - .7); if (near) holder.rotation.set(0, 0, near.turn); stage.scene.add(holder); return { item: holder, x, y, z, size, phone, near, phase: random() * 6.3, roll: [random() - .5, random() - .5, (random() - .5) * 1.4], at: new THREE.Vector3(), rest: new THREE.Vector3(), speed: new THREE.Vector3(), grow: 0 }; });
-    }
-    on = sets[name]; for (const p of on) { const n = leaving.indexOf(p); if (n >= 0) leaving.splice(n, 1); }
+    on = name ? make(name) : null; if (!on) return; for (const p of on) { const n = leaving.indexOf(p); if (n >= 0) leaving.splice(n, 1); }
     for (const p of on) { p.grow = 0; p.speed.set(0, 0, 0); if (p.near) p.at.set(stage.home.x + p.x * .5 * stage.size, stage.home.y + p.y * .6 * stage.size, p.z); else p.at.set(p.x * stage.view.w * .4, stage.home.y + p.y * stage.view.h * .4, p.z); }
   };
+  show.make = name => make(name).map(p => p.item); return show;
 }
 // Crumbs that fly off a bite, or drops off a splash.
 function makeCrumbs(stage, shape = crumbGeometry(1, 4.4), material = new THREE.MeshStandardMaterial({ roughness: .7, flatShading: true })) {
@@ -709,11 +820,11 @@ async function popScene(root) {
   if (window.THREE) stage = makeStage(host, ui.spot);
   if (!stage) { stayFlat(root, ui); return null; }
   const { turn, camera, pose } = stage, few = small();
-  const lean = new THREE.Group(); lean.rotation.z = -.24; turn.add(lean);
+  let warm = false; const lean = new THREE.Group(); lean.rotation.z = -.24; turn.add(lean);
   const stick = makeStick(); lean.add(stick);
-  ready = name => (pops[name] || (pops[name] = { done: makePop(name, few).then(group => { group.visible = false; lean.add(group); pops[name].group = group; }) })).done.catch(e => { delete pops[name]; throw e; });
-  try { await ready(flavor); } catch (e) { stage.draw = () => {}; stage.renderer.domElement.remove(); stage = null; stayFlat(root, ui); opened(); return null; }
-  pops[flavor].group.visible = true; let warm = false;
+  ready = name => (pops[name] || (pops[name] = { done: makePop(name, few).then(async group => { group.visible = false; lean.add(group); if (warm) { await stage.prepare(group); await beat(); await stage.prepare(...dress.make(name)); } pops[name].group = group; }) })).done.catch(e => { delete pops[name]; throw e; });
+  try { await ready(flavor); } catch (e) { stage.drop(); stage = null; stayFlat(root, ui); opened(); return null; }
+  pops[flavor].group.visible = true; await beat();
   const sauce = makeSauce(); lean.add(sauce);
   dress = makeDrift(stage); dress(flavor); const burst = makeCrumbs(stage); makeMist(stage);
 
@@ -735,6 +846,7 @@ async function popScene(root) {
     sound("bite"); const f = FLAVORS[flavor]; burst(spotAt, push.multiplyScalar(-1), [...(f.big ? f.crumbs : []), f.inside, f.inside], few ? 14 : 24);
     if (count === LAST) { finishing = true; chomps.push({ c: cut.bites.value[LAST], from: spotAt.set(...hit).clone(), to: 3.4, age: -.32, end: true }); say("All gone! Here comes a fresh one."); setTimeout(() => { if (finishing) { fall = .001; sound("gone"); } }, 1500); }
     else say(left() + ".");
+    if (on && !drain && flow < 1.3) { const before = land.y; if (Math.abs(aim() - before) > .08) cut.old.value.x = count; }      // the top was bitten off while the sauce is still pouring
     return true;
   };
   stage.tap = (x, y) => { const from = eye(); way.set(x, y, .5).unproject(camera).applyMatrix4(back).sub(from).normalize(); chomp(strike(from, way)); };
@@ -745,13 +857,21 @@ async function popScene(root) {
 
   /* sauces */
   const pour = cut.pour.value, stream = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 14, 1, true), new THREE.MeshStandardMaterial({ roughness: .13, envMapIntensity: .95 })); stream.visible = false; stage.scene.add(stream);
-  let on = null, flow = 0, drain = false; const topAt = new THREE.Vector3();
-  function undress() { on = null; flow = 0; drain = false; sauce.visible = stream.visible = false; pour.set(9, 0, 0); press("sauce", null); }
+  let on = null, flow = 0, drain = false, low = FULL; const topAt = new THREE.Vector3(), land = new THREE.Vector3(0, 1.18, 0), old = cut.old.value, above = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
+  // Find the highest ice that is left, a little in favor of the middle. Bites count at their full size, even while they still grow.
+  function aim() {
+    const now = chomps.map(b => b.c.w); let best = -9; for (const b of chomps) if (!b.end) b.c.w = b.to;
+    for (let x = -.5; x <= .501; x += .1) for (const z of [0, -.14, .14]) { const hit = strike(above.set(x, 4, z), down); if (hit && hit[1] - Math.abs(x) * .3 - Math.abs(z) * .1 > best) { best = hit[1] - Math.abs(x) * .3 - Math.abs(z) * .1; land.set(...hit); } }
+    chomps.forEach((b, n) => { b.c.w = now[n]; }); land.y -= .03; low = Math.min(FULL, land.y - .5); return land.y;
+  }
+  let bottle = null, held = false;      // the hand that squeezes the sauce comes once everything else is ready
+  function undress() { on = null; flow = 0; drain = false; sauce.visible = stream.visible = false; pour.set(9, 0, 0); if (bottle) bottle.stop(); press("sauce", null); }
   all("[data-sauce]").forEach(b => b.addEventListener("click", () => {
     const id = b.dataset.sauce; if (finishing || wave) return;
-    if (id === on) { on = null; drain = true; press("sauce", null); say(`${SAUCES[id].name} wiped off.`); return; }
-    if (on && !drain) { cut.under.value.copy(cut.sauce.value); pour.z = 1; } else pour.z = 0;
-    on = id; drain = false; cut.sauce.value.copy(linear(SAUCES[id].color)); stream.material.color.copy(cut.sauce.value); flow = calm ? 9 : 0; pour.x = 1.6; pour.y = 0; sauce.visible = true; sound("sauce");
+    if (id === on) { on = null; drain = true; if (bottle) bottle.stop(); press("sauce", null); say(`${SAUCES[id].name} wiped off.`); return; }
+    if (on && !drain) { cut.under.value.copy(cut.sauce.value); pour.z = 1; old.y = old.x; old.z = low; } else pour.z = 0;
+    aim(); old.x = count; held = !!bottle && bottle.ready; if (held) bottle.start(SAUCES[id].color, 1.35);
+    on = id; drain = false; cut.sauce.value.copy(linear(SAUCES[id].color)); stream.material.color.copy(cut.sauce.value); flow = calm ? 9 : held ? -.22 : 0; pour.x = 1.6; pour.y = 0; sauce.visible = true; sound("sauce");
     press("sauce", id); say(`${SAUCES[id].name} poured on.`);
   }));
 
@@ -763,14 +883,16 @@ async function popScene(root) {
     kickSpeed.addScaledVector(kick, -160 * dt).multiplyScalar(Math.pow(.82, dt * 60)); kick.addScaledVector(kickSpeed, dt); turn.position.add(kick);
     if (fall > 0) { fall += dt; turn.position.y -= calm ? 0 : fall * fall * 9; if (fall > .75 || calm) { fresh(); sound("pop"); } }
     if (rise > 0) { rise = Math.max(0, rise - dt * 1.25); const t = 1 - rise, k = t - 1; turn.position.y -= (1 - (1 + 2.4 * k * k * k + 1.4 * k * k)) * 3.4 * stage.size; }
+    topAt.copy(land).applyMatrix4(lean.matrixWorld);
+    if (bottle && bottle.show > .001) { const room = bottle.show * (innerWidth <= 900 ? .36 : .27); turn.scale.multiplyScalar(1 - room); turn.position.y -= room * 1.25 * stage.size; }      // it ducks to make room for the hand
     if (sauce.visible) {
       if (drain) { pour.x += dt * 2.6; pour.y = Math.max(0, pour.y - dt * 2); pour.z = 0; if (pour.x > 1.6) { drain = false; sauce.visible = false; pour.set(9, 0, 0); } }
-      else if (flow < 6) { flow += dt; const a = smooth(.25, 1.9, flow), b = 1 - Math.pow(1 - clamp((flow - .6) / 4.4, 0, 1), 2.4); pour.x = mix(1.6, FULL, a); pour.y = RUN * b; }
-      else { pour.x = FULL; pour.y = RUN; if (pour.z) pour.z = 0; }
-      stream.visible = !drain && flow < 1.7;
+      else if (flow < 6) { flow += dt; const a = smooth(.25, 1.9, flow), b = 1 - Math.pow(1 - clamp((flow - .6) / 4.4, 0, 1), 2.4); pour.x = mix(land.y + .42, low, a); pour.y = RUN * b; }
+      else { pour.x = low; pour.y = RUN; if (pour.z) pour.z = 0; }
+      stream.visible = !drain && flow > 0 && flow < 1.7;
       if (stream.visible) {
-        topAt.set(0, 1.18, 0).applyMatrix4(lean.matrixWorld); const top = stage.view.h * 1.2, head = Math.max(topAt.y, top - flow * 14), tail = flow > 1.15 ? mix(top, topAt.y, (flow - 1.15) / .5) : top, wide = .055 * stage.size * (1 - .5 * smooth(1.1, 1.7, flow));
-        stream.scale.set(wide, Math.max(.001, tail - head), wide); stream.position.set(topAt.x + Math.sin(time * 9) * .006, (head + tail) / 2, topAt.z);
+        const top = held ? Math.min(bottle.tip.y, topAt.y + .26 * stage.size) : stage.view.h * 1.2, head = Math.max(topAt.y, top - flow * 14), tail = flow > 1.15 ? mix(top, topAt.y, (flow - 1.15) / .5) : top, wide = (held ? .04 : .055) * stage.size * (1 - .5 * smooth(1.1, 1.7, flow));
+        stream.scale.set(wide, Math.max(.001, tail - head), wide); stream.position.set((held ? bottle.tip.x : topAt.x) + Math.sin(time * 9) * .006, (head + tail) / 2, topAt.z);
       }
     }
     for (const d of drops) {
@@ -783,14 +905,15 @@ async function popScene(root) {
   });
 
   // prepare the bitten look and the sauce now, so the first bite and the first pour don't stutter
-  sauce.visible = true; stage.draw(0, 0); sauce.visible = false; warm = true; stage.draw(0, 0);
+  await stage.prepare(); sauce.visible = true; stage.draw(0, 0); sauce.visible = false; warm = true; stage.draw(0, 0);
 
   turnByKeys(host, pose);
   stage.show = () => root.classList.toggle("is3d", !stage.gone); stage.show(); opened(); say("Drag to spin it. Tap to take a bite.");
-  // make the other flavors while nobody is waiting
+  // make the hand and the other flavors while nobody is waiting
   stage.busy = true;
+  if (window.Bottle && !calm) { bottle = Bottle.makeBottle(stage, () => topAt, few, { size: () => innerWidth <= 900 ? .44 : .5, tilt: 2.08, gap: .2 }); bottle.finished.then(() => stage.prepare(bottle.group)).then(() => { bottle.ready = true; }); }
   (async () => { for (const n of names) { await new Promise(done => setTimeout(done, 900)); try { await ready(n); } catch (e) { /* tried again when chosen */ } } stage.busy = false; })();
-  return Object.assign(stage, { pops, chomp, strike, eye, cut, go });
+  return Object.assign(stage, { pops, chomp, strike, eye, cut, go, hand: () => bottle });
 }
 /* ---------- the lemonade scene ---------- */
 const LOOK = .21;                                                                                                      // how far down into the cup you look
@@ -820,7 +943,7 @@ async function lemonScene(root) {
   if (window.THREE) stage = makeStage(host, ui.spot, { tall: 3.66, wide: 2.5, up: -.24, vivid: true, white: true, still: true, hold: true, pose: { yaw: -.1, pitch: LOOK } });
   if (!stage) { stayFlat(root, ui); return null; }
   const { turn, camera, pose, scene } = stage, few = small(), lean = new THREE.Group(); turn.add(lean);
-  try { cup = await makeCup(few); } catch (e) { stage.draw = () => {}; stage.renderer.domElement.remove(); stage = null; stayFlat(root, ui); return null; }
+  try { cup = await makeCup(few); } catch (e) { stage.drop(); stage = null; stayFlat(root, ui); return null; }
   lean.add(cup.group); cup.wear(flavor);
   const paint = (into, name) => into.value.forEach((c, k) => c.copy(linear(DRINKS[name].colors[k]))); paint(drink.now, flavor); paint(drink.was, flavor);
   let straw = flavor, washAt = 9;
@@ -877,19 +1000,28 @@ async function lemonScene(root) {
       stream.material.color.copy(drink.now.value[0]); stream.scale.set(thick, Math.max(.001, tail - head), thick); stream.position.set(at.x + Math.sin(time * 11) * .008, (head + tail) / 2, at.z);
     }
   });
-  turnByKeys(host, pose); stage.draw(0, 0);
+  turnByKeys(host, pose); await stage.prepare(); stage.draw(0, 0);
   stage.show = () => root.classList.toggle("is3d", !stage.gone); stage.show(); tell();
   return Object.assign(stage, { cup, go, state: () => ({ full, sipping, pouring, empty, roll, flavor }) });
 }
-// Build a scene only when the visitor is close to it.
-function whenNear(root, build) {
-  if (!window.IntersectionObserver) return build(root);
-  const o = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { o.disconnect(); build(root); } }, { rootMargin: "280px 0px" }); o.observe(root);
+// The scenes get ready one after another once the snow cone is there, long before the visitor reaches them.
+// Someone who is quicker than that gets the nearest one first.
+const line = []; let opened = false, building = 0;
+function next() {
+  if (building) return; const job = line.find(j => j.near) || (opened && line[0]); if (!job) return;
+  line.splice(line.indexOf(job), 1); building++; if (job.eye) job.eye.disconnect();
+  (async () => { try { await landed(); await job.build(job.root); } catch (e) { console.error(e); } building--; next(); })();
 }
+function whenNear(root, build) {
+  const job = { root, build, near: !window.IntersectionObserver }; line.push(job);
+  if (!job.near) { job.eye = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { job.near = true; next(); } }, { rootMargin: "700px 0px" }); job.eye.observe(root); } else next();
+}
+const open = () => { opened = true; next(); };
+addEventListener("load", () => setTimeout(open, 9000));                                                                // even if the snow cone never comes
 window.Treats = {
   pops: root => whenNear(root, async r => { window.Treats.popStage = await popScene(r); }),
   lemons: root => whenNear(root, async r => { window.Treats.lemonStage = await lemonScene(r); }),
   // shared with the snow cone and the rest of the page
-  kit: { clamp, mix, smooth, calm, linear, seeded, picture, small, NOISE_GLSL, clear, slice, iceShape, crumbGeometry, makeStage, makeDrift, makeCrumbs, makeMist, turnByKeys, whenNear, PIECES }
+  kit: { clamp, mix, smooth, calm, linear, seeded, picture, small, NOISE_GLSL, clear, slice, iceShape, crumbGeometry, makeStage, makeDrift, makeCrumbs, makeMist, turnByKeys, whenNear, open, rested, light: white => engine.light(white), flight, landed, PIECES }
 };
 })();
