@@ -124,7 +124,7 @@ async function build(root) {
   }
   // the floor lines sit where every fifth scoop ends
   const drawn = floors.map(f => f.style.getPropertyValue("--up")), line = () => floors.forEach((f, n) => { if (stage.gone) f.style.setProperty("--up", drawn[n]); else f.style.setProperty("--up", ((.5 + (base + rest((n + 1) * RULES.scoopsPerFloor)) * Math.min(1 / TALL, spot.clientWidth / spot.clientHeight / WIDE)) * 100).toFixed(2) + "%"); }); stage.fitted = line;
-  stage.show = () => { root.classList.toggle("is3d", !stage.gone); root.classList.toggle("no3d", !!stage.gone); line(); }; stage.show();
+  stage.show = () => { root.classList.toggle("is3d", !stage.gone); root.classList.toggle("no3d", !!stage.gone); line(); }; await stage.prepare(); stage.show();
   return Object.assign(stage, { state: () => ({ landed: g.landed, pile: pile.length, loose: loose.length, self, asleep, over: !!over, x: g.scoop && g.scoop.x, below: g.tower[g.tower.length - 1].x, w: g.tower[g.tower.length - 1].w, says: hint.textContent, parts: tower.children.length }) });
 }
 window.Tower = { start: root => { if (window.Treats) Treats.kit.whenNear(root, async r => { try { Tower.stage = await build(r); } catch (e) { r.classList.remove("is3d"); r.classList.add("no3d"); throw e; } }); else root.classList.add("no3d"); } };
