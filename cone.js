@@ -101,7 +101,7 @@ vec3 iceColor(vec3 p,float pale){
 // spoonfuls push the ice aside; heap lets the whole mound rise out of the cup
 vec3 settle(vec3 p){
   for(int i=0;i<${DENTS};i++){if(dents[i].w<=0.)continue;float w=dents[i].w,l=length(p-dents[i].xyz)/w*(.9+.2*grain(p*7.));if(l<1.)p-=normalize(dents[i].xyz+vec3(0.,.3,0.))*(1.-l*l)*w*.8;}
-  p.xz*=mix(.74,1.,heap);p.y=p.y*mix(.25,1.,heap)-(1.-heap)*deep*.92;return p;
+  p.xz*=mix(.62,1.,heap)*smoothstep(0.,.06,heap);p.y=p.y*mix(.25,1.,heap)-(1.-heap)*deep*.92;return p;
 }
 `;
 const share = s => { for (const k in wet) s.uniforms[k] = wet[k]; };
@@ -182,17 +182,18 @@ async function makeCone(few) {
         normal=normalize(normal-mat3(modelViewMatrix)*(up-n*dot(up,n))*.9/length(modelViewMatrix[0].xyz));geometryNormal=normal;}`)
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance+=diffuseColor.rgb*.14;");
   };
-  const sauce = new THREE.Mesh(mound, glaze); sauce.visible = false; group.add(sauce);
+  const sauce = new THREE.Mesh(mound, glaze); sauce.visible = false; sauce.userData.later = true; group.add(sauce);
 
   /* the two cups */
+  const plastic = [];      // clear, so it must not mirror the blue lamps
   { const g = cups.small = paperCup(art, few); group.add(g); }
   {
-    const cup = CUPS.large, g = cups.large = new THREE.Group(), order = (m, n) => { m.renderOrder = n; g.add(m); return m; }, inside = y => wall(cup, y) - .05;
+    const cup = CUPS.large, g = cups.large = Object.assign(new THREE.Group(), { userData: { later: true } }), glass = (edge, base) => { const m = clear(edge, base); plastic.push(m); return m; }, order = (m, n) => { m.renderOrder = n; g.add(m); return m; }, inside = y => wall(cup, y) - .05;
     const packed = new THREE.CylinderGeometry(inside(0), inside(-cup.deep + .05), cup.deep - .05, 96, 24, false); packed.translate(0, -cup.deep / 2 - .025, 0); g.add(new THREE.Mesh(packed, icy(new THREE.MeshStandardMaterial({ roughness: .5, envMapIntensity: .4 }), true)));
     flakes(few ? 3000 : 6000, () => { const y = -.03 - random() * (cup.deep - .12), a = random() * Math.PI * 2, r = inside(y) + .002; return [[Math.cos(a) * r, y, Math.sin(a) * r], [Math.cos(a), 0, Math.sin(a)]]; }, flakeMaterial(true), g);
     const skin = [[wall(cup, -cup.deep), -cup.deep], [cup.rim, .04]];
-    order(lathe(skin, clear(.6, .03), few), 3); order(logoOn(art, cup, -1.12, 1.3, .006), 4);
-    const ring = (y, out, thick, edge, base) => { const m = order(new THREE.Mesh(new THREE.TorusGeometry(wall(cup, y) + out, thick, 10, 80), clear(edge, base)), 5); m.rotation.x = Math.PI / 2; m.position.y = y; };
+    order(lathe(skin, glass(.6, .03), few), 3); order(logoOn(art, cup, -1.12, 1.3, .006), 4);
+    const ring = (y, out, thick, edge, base) => { const m = order(new THREE.Mesh(new THREE.TorusGeometry(wall(cup, y) + out, thick, 10, 80), glass(edge, base)), 5); m.rotation.x = Math.PI / 2; m.position.y = y; };
     ring(.03, .035, .045, .6, .34); ring(-.24, .004, .009, .4, .2); ring(-2.02, .004, .009, .4, .2); ring(-cup.deep + .02, -.01, .03, .6, .26); group.add(g);
   }
 
@@ -200,12 +201,14 @@ async function makeCone(few) {
   const syrups = [], sauces = {}, dents = []; let large = false, squash = 0, squashSpeed = 0;
   const reach = () => large ? 1 + CUPS.large.deep * .8 + .15 : 1.25;
   const api = {
-    group, syrups, sauces,
+    group, syrups, sauces, plastic,
     // Pour a syrup on. `share` is how much room it takes next to the others.
     syrup(id, hex, share = 1, quiet) {
       let s = syrups.find(x => x.id === id); if (s) { s.want = share; s.leaving = false; s.stay = 0; s.hue = linear(hex); return s; }
       s = { id, hex, color: linear(hex), hue: linear(hex), want: share, amount: 0, run: calm ? 9 : 0, wait: calm ? 0 : .42 }; syrups.push(s); if (!quiet) sound("squirt"); return s;
     },
+    // No pouring: everything is soaked in already.
+    soak() { for (let n = syrups.length - 1; n >= 0; n--) { const s = syrups[n]; if (s.leaving) syrups.splice(n, 1); else Object.assign(s, { amount: s.want, run: reach(), wait: 0 }); } },
     // Wash a syrup off, now or once the next one has run over it.
     rinse(id, after = 0) { const s = syrups.find(x => x.id === id); if (!s) return; if (s.leaving) { s.stay = Math.min(s.stay, .25); return; } s.leaving = true; s.stay = calm ? 0 : after; s.want = Math.min(1, s.want); },
     sauce(id, hex, quiet) { if (sauces[id] && !sauces[id].leaving) return; sauces[id] = { color: linear(hex), flow: calm ? 9 : -.4, part: calm ? 1 : 0, leaving: false, phase: id.length * 1.7 }; if (!quiet) sound("sauce"); },
