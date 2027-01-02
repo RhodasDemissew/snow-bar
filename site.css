@@ -87,14 +87,18 @@ body:has(.menubox[open]){overflow:hidden}
 /* THE RIDE: one snow cone travels through the opening, the menu and the builder.
    The 3D view stays pinned behind the text; each section marks where the cone should stand with .spot */
 .ride{--ink:#06225C;position:relative;isolation:isolate;color:var(--ink);background:#fff}
-.ride-stage{position:sticky;top:0;z-index:2;height:100vh;height:100svh;margin-bottom:-100vh;margin-bottom:-100svh;touch-action:pan-y pinch-zoom;cursor:grab;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.ride-stage,.ride-front{position:sticky;top:0;width:100%;z-index:2;min-height:100vh;min-height:100svh;height:100vh;height:100svh;margin-bottom:-100vh;margin-bottom:-100svh}
+.ride-front{z-index:4;pointer-events:none}      /* the cone on its way: always in front of the words */
+.ride-stage{touch-action:pan-y pinch-zoom;cursor:grab;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .ride-stage:active{cursor:grabbing}
-.ride-stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
+/* phones show more of the page than the small screen height once their address bar shrinks or floats, and the cone must not be cut off there */
+@media (max-width:900px){@supports (height:100lvh){.ride-stage,.ride-front{height:calc(100lvh + 80px);margin-bottom:calc(-100lvh - 80px)}}}
+:is(.ride-stage,.ride-front) canvas{position:absolute;inset:0;width:100%!important;height:100%!important}
 .ride .away :is(a,button){pointer-events:none}      /* faded buttons can not be pressed */
-.ride :is(.bank .wrap,.hero-more):has(:focus-visible){opacity:1!important}      /* never fade what the keyboard is on */
+.ride :is(.bank .wrap,.bank .now,.hero-more):has(:focus-visible){opacity:1!important}      /* never fade what the keyboard is on */
 .ride .away:has(:focus-visible) :is(a,button){pointer-events:auto}
-.ride-stage:is(.flying,.pouring){z-index:4;pointer-events:none}      /* on its way to the builder it passes in front of the snow bank */
-.ride:not(.is3d) .ride-stage canvas{visibility:hidden}
+.ride-stage:is(.flying,.pouring){z-index:4;pointer-events:none}      /* the fruit goes along in front of the snow bank, and so does the hand with the bottle */
+.ride:not(.is3d) :is(.ride-stage,.ride-front) canvas{visibility:hidden}
 .ride-stage:focus-visible{outline:none}
 .ride-stage:focus-visible::after{content:"";position:absolute;inset:calc(4.25rem + 10px) 10px 10px;border:4px solid #06225C;border-radius:22px;pointer-events:none}
 .ride section,.ride header{position:relative;padding:0;scroll-margin-top:0}
@@ -106,7 +110,11 @@ body:has(.menubox[open]){overflow:hidden}
 .ride .btn-ghost{box-shadow:0 6px 0 #8FD0F5}
 /* pictures for devices without 3D */
 .flat{display:none;position:absolute;inset:0;margin:auto;height:100%;max-width:100%;aspect-ratio:5/6;background:url("assets/site/cones.webp") calc(var(--at)*12.5%) 0/900% 100% no-repeat;filter:drop-shadow(0 18px 16px rgba(0,30,90,.25))}
+/* a picture of the 3D cone, in the same spot and pose, so it is there at once; the real one takes its place unseen */
+.still{position:absolute;z-index:1;inset:0;width:100%;height:100%;object-fit:contain;transform:scale(1.12);pointer-events:none}
+.is3d .still{opacity:0;visibility:hidden;transition:opacity .12s .05s,visibility 0s .2s}.no3d .still,html:not(.js) .still{display:none}
 .no3d .flat,html:not(.js) .flat{display:block}
+.ride:not(.is3d) .menu.changed .still{display:none}.ride:not(.is3d) .menu.changed .flat{display:block}      /* another flavor was picked before the 3D one was ready */
 .no3d .needs3d,html:not(.js) .needs3d{display:none}
 @media (prefers-reduced-motion:reduce){.needs-hold{display:none}}
 
@@ -145,9 +153,9 @@ body:has(.menubox[open]){overflow:hidden}
 [data-world="melonade"]{--ink:#5A0A1C;--a:#FFEDEB;--b:#FFABA4;--c:#FF6E79}
 .world,.wash{background:radial-gradient(circle at 50% 42%,var(--a),var(--b) 46%,var(--c) 100%)}
 .menu{--at:1;min-height:max(44rem,100vh);min-height:max(44rem,100svh);display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;color:var(--ink)}
-.wash{position:absolute;inset:0;z-index:1;transform:translateY(106%);pointer-events:none}
+.wash{position:absolute;inset:0;z-index:0;transform:translateY(106%);pointer-events:none}
 .lip{position:absolute;left:0;bottom:calc(100% - 2px);width:100%;height:clamp(26px,4vw,54px)}
-.wash .lip path{fill:var(--c)}
+.wash .lip{fill:var(--c)}
 .word{position:absolute;z-index:0;left:0;right:0;top:25%;text-align:center;font-family:var(--f-display);line-height:.9;font-size:min(var(--fit,17vw),17rem);white-space:nowrap;pointer-events:none;user-select:none}
 .menu-top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-top:7.4rem;max-width:84rem}
 .menu h2,.build h2{font-size:clamp(2.1rem,4.4vw,4rem)}
@@ -181,6 +189,7 @@ body:has(.menubox[open]){overflow:hidden}
 .build .wrap{z-index:auto;max-width:84rem;padding-block:5.2rem 3rem}
 .builder{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:16px 56px;align-items:center;scroll-margin-top:calc(5.5rem + env(safe-area-inset-top,0px))}
 .cup-side{position:relative;align-self:stretch;display:grid;grid-template-rows:1fr auto}
+.build{overflow-x:clip}      /* the picture of the cone has a wide, empty edge */
 .build .spot{min-height:22rem;margin-top:8.5rem}
 .build-say,.build-do,.build h2,.cup-side .name{position:relative;z-index:3}.build .drawn{z-index:3}
 .puddle{position:absolute;z-index:0;left:50%;bottom:-7%;width:min(34rem,96%);height:auto;transform:translateX(-50%);overflow:visible}
@@ -259,6 +268,8 @@ body:has(.menubox[open]){overflow:hidden}
   .dips{gap:4px}.dips button{width:4.3rem;font-size:.72rem;gap:6px}.dips i{width:2.5rem;height:2.5rem}
   .total{position:sticky;bottom:max(8px,env(safe-area-inset-bottom,0px));z-index:5;margin-top:12px;padding:10px 12px 10px 18px;border-radius:22px;box-shadow:0 0 0 4px #fff}.total .amt{font-size:1.6rem}.total p{font-size:.84rem}.total .btn{padding:12px 18px;font-size:.98rem}
   .drops{padding-top:6.5rem}
+  /* Safari on iPhone paints the bottom of the screen in the color of whatever sticks there, and leaves it that way */
+  @supports (-webkit-touch-callout:none){.total{position:relative;bottom:auto}}
 }
 @media (max-width:380px){.two{gap:6px}.seg button{padding:10px 14px 11px;font-size:.94rem}.dips button{width:3.9rem;font-size:.68rem}.picks button{font-size:.94rem}.bottle{font-size:.72rem}}
 /* phones held sideways */
