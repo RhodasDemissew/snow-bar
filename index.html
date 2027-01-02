@@ -9,6 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800;900&display=swap">
 <link rel="stylesheet" href="site.css">
+<link rel="preload" as="image" href="assets/site/cone-cup-wide.webp" media="(min-width:900.02px) and (prefers-reduced-motion:no-preference)" fetchpriority="high">
+<link rel="preload" as="image" href="assets/site/cone-cup-phone.webp" media="(max-width:900px) and (prefers-reduced-motion:no-preference)" fetchpriority="high">
 <script>document.documentElement.classList.add("js")</script>
 <meta name="theme-color" content="#20A9F4">
 <link rel="icon" type="image/png" href="/assets/favicon.png">
@@ -87,21 +89,21 @@
       </div>
     </div>
     <div class="hero-cup">
-      <div class="spot"><div class="flat" aria-hidden="true"></div><p class="hint needs3d">Drag to spin. Tap to crunch.</p></div>
+      <div class="spot"><picture><source media="(max-width:900px) and (prefers-reduced-motion:reduce)" srcset="assets/site/cone-hero-phone.webp"><source media="(prefers-reduced-motion:reduce)" srcset="assets/site/cone-hero-wide.webp"><source media="(max-width:900px)" srcset="assets/site/cone-cup-phone.webp"><img class="still" src="assets/site/cone-cup-wide.webp" width="809" height="1000" alt="" fetchpriority="high" decoding="sync"></picture><div class="flat" aria-hidden="true"></div><p class="hint needs3d">Drag to spin. Tap to crunch.</p></div>
       <div class="first"><div><small>The</small>First<br>in Ethiopia</div></div>
     </div>
   </div>
 </header>
 
 <section class="menu world" id="menu" data-stop data-world="mango-tango" aria-labelledby="menu-title">
-  <svg class="melt" style="top:-1px;z-index:4" viewBox="0 0 1440 58" preserveAspectRatio="none" aria-hidden="true"><use href="#melt" fill="#20A9F4"/></svg>
+  <svg class="melt" style="top:-1px" viewBox="0 0 1440 58" preserveAspectRatio="none" aria-hidden="true"><use href="#melt" fill="#20A9F4"/></svg>
   <div class="word loud" aria-hidden="true">Mango Tango</div>
   <div class="wash" aria-hidden="true"><svg class="lip" viewBox="0 0 1440 54" preserveAspectRatio="none"><use href="#wave"/></svg></div>
   <div class="wrap menu-top">
     <h2 class="loud" id="menu-title">Pick your chill</h2>
     <p class="price"><span id="priceTier">Classic</span>Small <b id="priceSmall">150</b>Large <b id="priceLarge">200</b></p>
   </div>
-  <div class="wrap spot"><div class="flat" aria-hidden="true"></div>
+  <div class="wrap spot"><picture><source media="(max-width:900px)" srcset="assets/site/cone-menu-phone.webp"><img class="still" src="assets/site/cone-menu-wide.webp" width="809" height="1000" alt="" loading="lazy" decoding="sync"></picture><div class="flat" aria-hidden="true"></div>
     <button class="turn back" type="button" data-step="-1" aria-label="Previous flavor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     <button class="turn next" type="button" data-step="1" aria-label="Next flavor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
@@ -151,7 +153,8 @@
             </g>
             <use href="#cup"/>
           </svg>
-          <svg class="puddle" viewBox="0 0 600 120" aria-hidden="true"><defs><linearGradient id="puddleFill"><stop stop-color="#D5EEFC"/></linearGradient></defs><path fill="url(#puddleFill)" d="M44 58C10 44 40 20 96 26 130 4 214 2 262 14 322 0 420 0 462 18 520 12 588 26 584 52 610 74 560 92 512 88 470 112 392 108 350 102 300 122 204 118 168 100 110 110 40 98 52 78 40 74 36 64 44 58Z"/><path fill="#fff" opacity=".4" d="M92 44q34-16 78-16M470 34q38 0 62 12" stroke="#fff" stroke-width="7" stroke-linecap="round" style="fill:none"/></svg>
+          <picture><source media="(max-width:900px)" srcset="assets/site/cone-ice-phone.webp"><img class="still" src="assets/site/cone-ice-wide.webp" width="809" height="1000" alt="" loading="lazy" decoding="sync"></picture>
+          <svg class="puddle" viewBox="0 0 600 120" aria-hidden="true"><defs><linearGradient id="puddleFill"><stop stop-color="#D5EEFC"/></linearGradient></defs><path id="puddle" fill="#D5EEFC" d="M44 58C10 44 40 20 96 26 130 4 214 2 262 14 322 0 420 0 462 18 520 12 588 26 584 52 610 74 560 92 512 88 470 112 392 108 350 102 300 122 204 118 168 100 110 110 40 98 52 78 40 74 36 64 44 58Z"/><path fill="#fff" opacity=".4" d="M92 44q34-16 78-16M470 34q38 0 62 12" stroke="#fff" stroke-width="7" stroke-linecap="round" style="fill:none"/></svg>
         </div>
         <p class="name" id="bName">Pure ice</p>
       </div>
