@@ -28,7 +28,7 @@ function enter(id) {
   if (ride) ride.menu(id, f.c);
   // the new color rises over the old one; if another flavor is tapped meanwhile, start again from there
   if (washing) washing.cancel(); wash.dataset.world = id;
-  const settle = () => { menu.dataset.world = id; word.textContent = f.name; fit(); menu.style.setProperty("--at", FLAVORS.indexOf(f) + 1); };
+  const settle = () => { menu.dataset.world = id; word.textContent = f.name; fit(); menu.style.setProperty("--at", FLAVORS.indexOf(f) + 1); menu.classList.toggle("changed", FLAVORS.indexOf(f) > 0); };
   if (calm || !wash.animate) return settle();
   sound("wave"); const mine = washing = wash.animate([{ transform: "translateY(106%)" }, { transform: "translateY(0)" }], { duration: 620, easing: "cubic-bezier(.45,0,.25,1)" });
   mine.onfinish = () => { if (washing === mine) { washing = null; settle(); } };
@@ -54,6 +54,7 @@ function render(quiet) {
   // the puddle under the cup, and the flat drawing for devices without 3D
   const melted = picked.length ? picked.map(f => f.c) : ["#D5EEFC"];
   $("puddleFill").innerHTML = melted.map((c, i) => `<stop offset="${((i + .35) / melted.length * 100).toFixed(1)}%" stop-color="${c}"/><stop offset="${((i + .65) / melted.length * 100).toFixed(1)}%" stop-color="${c}"/>`).join("");
+  $("puddle").setAttribute("fill", melted.length > 1 ? "url(#puddleFill)" : melted[0]);      // one color needs no gradient, and the first gradient holds up the page for a moment
   const band = 144 / (picked.length || 1), side = 144 / (tops.length || 1);
   $("bFill").innerHTML = picked.map((f, i) => `<rect x="${(28 + i * band).toFixed(1)}" y="0" width="${(band + .5).toFixed(1)}" height="120" fill="${f.c}"/>`).join("");
   $("bTopping").innerHTML = tops.map((a, i) => { const x = 28 + i * side, w = side; return `<path d="M${x} 0H${x + w}V${58}q${-w * .12} 18 ${-w * .25} 0t${-w * .25} 4t${-w * .25} 0t${-w * .25} -4z" fill="${ADDONS[a].c}" opacity=".85"/>`; }).join("");
@@ -80,7 +81,7 @@ fit(); if (document.fonts) document.fonts.ready.then(fit); menu.style.setPropert
 
 /* ---------- the 3D scenes ---------- */
 const root = $("ride");
-if (window.Ride) Ride.start(root).then(r => { ride = window.Ride.stage = r; if (!r) return; ride.menu(world, flavorOf(world).c); send(true); ride.flick(step); }).catch(() => { ride = null; root.classList.remove("is3d"); root.classList.add("no3d"); }); else root.classList.add("no3d");
+if (window.Ride) Ride.start(root, () => [world, flavorOf(world).c]).then(r => { ride = window.Ride.stage = r; if (!r) return; send(true); ride.flick(step); }).catch(() => { ride = null; root.classList.remove("is3d"); root.classList.add("no3d"); }); else root.classList.add("no3d");
 if (window.Treats) { Treats.pops($("pops")); Treats.lemons($("lemons")); }
 if (window.Tower) Tower.start($("play")); else $("play").classList.add("no3d");
 
