@@ -63,16 +63,17 @@ function* handGeometry(few, linear) {
 
 /* ---------- the bottle ---------- */
 // Its tip is the origin, so it always pours from the right place. `press` runs from 0 to 1.
-function makeBottle(stage, peak, few) {
-  const { clamp, mix, linear } = Treats.kit, lathe = (points, parts = 48) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), parts), g = new THREE.Group(), squeezed = [];
+let making = null, made = null;      // the hand is modeled once, for every bottle on the page
+function makeBottle(stage, peak, few, { size = () => .9, tilt = 3.02, gap = .3 } = {}) {
+  const { clamp, mix, linear, flight } = Treats.kit, lathe = (points, parts = 48) => new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), parts), g = new THREE.Group(), squeezed = [];
   const glow = (m, by) => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", `totalEmissiveRadiance+=diffuseColor.rgb*${by};`); }; return m; };
   const soft = (geometry, material) => { const p = geometry.attributes.position, d = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), q = pressed(x, y, z, DEEP * force(x, z) * step(-1.76, -1.5, y) * (1 - step(-.92, -.64, y)) * Math.min(1, Math.hypot(x, z) / .3)); d[i * 3] = q[0] - x; d[i * 3 + 2] = q[2] - z; } geometry.morphTargetsRelative = true; geometry.morphAttributes.position = [new THREE.BufferAttribute(d, 3)]; material.morphTargets = true; const m = new THREE.Mesh(geometry, material); squeezed.push(m); return m; };
   const body = glow(new THREE.MeshStandardMaterial({ roughness: .24, envMapIntensity: .55 }), ".25"), white = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .35, envMapIntensity: .4, emissive: 0xdcefff, emissiveIntensity: .2 }), side = [[.001, -1.8], [.3, -1.8], [.355, -1.76], [RADIUS, -1.66]];
   for (let y = -1.6; y < -.84; y += .08) side.push([RADIUS, y]); side.push([RADIUS, -.84], [.33, -.72], [.24, -.62]);
   g.add(soft(lathe(side), body), new THREE.Mesh(lathe([[.27, -.7], [.285, -.66], [.28, -.52], [.24, -.46], [.12, -.42], [.035, 0], [.02, 0]]), white));
 
-  const flesh = glow(new THREE.MeshStandardMaterial({ vertexColors: true, morphTargets: true, roughness: .46, envMapIntensity: .32 }), "vec3(.26,.17,.13)"), making = handGeometry(few, linear); let palm = null;
-  const work = ms => { const end = performance.now() + ms; while (!palm && performance.now() < end) { const r = making.next(); if (r.done) { palm = new THREE.Mesh(r.value, flesh); palm.frustumCulled = false; squeezed.push(palm); g.add(palm); } } };
+  const flesh = glow(new THREE.MeshStandardMaterial({ vertexColors: true, morphTargets: true, roughness: .46, envMapIntensity: .32 }), "vec3(.26,.17,.13)"); making = making || handGeometry(few, linear); let palm = null;
+  let done; const finished = new Promise(r => { done = r; }), work = ms => { const end = performance.now() + ms; while (!made && performance.now() < end) { const r = making.next(); if (r.done) made = r.value; } if (made && !palm) { palm = new THREE.Mesh(made, flesh); palm.frustumCulled = false; squeezed.push(palm); g.add(palm); done(); } };
   // a white sleeve with a band in Ethiopia's colors, like the woven edge of a habesha kemis
   const art = document.createElement("canvas"); art.width = 96; art.height = 96; const pen = art.getContext("2d"); FLAG.forEach((c, n) => { pen.fillStyle = c; pen.fillRect(0, n * 32, 96, 32); }); pen.fillStyle = "#fff"; for (const [x, y, r] of [[48, 48, 13], [0, 48, 13], [96, 48, 13]]) { pen.beginPath(); pen.moveTo(x, y - r); pen.lineTo(x + r, y); pen.lineTo(x, y + r); pen.lineTo(x - r, y); pen.fill(); }
   const woven = new THREE.CanvasTexture(art); woven.wrapS = THREE.RepeatWrapping; woven.repeat.set(11, 1); woven.encoding = THREE.sRGBEncoding; woven.anisotropy = 4;
@@ -80,18 +81,18 @@ function makeBottle(stage, peak, few) {
   sleeve.add(new THREE.Mesh(lathe([[.2, .2], [.29, .04], [.31, 0], [.335, .005], [.345, .03], [.4, .62], [.41, .8], [.385, .9], [.3, .96], [.001, .98]]), cloth), new THREE.Mesh(edge, band)); edge.translate(0, .2, 0);
   const way = new THREE.Vector3(...ARM).normalize(); sleeve.position.set(...WRIST).addScaledVector(way, .3); sleeve.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), way); g.add(sleeve);
 
-  g.visible = false; g.traverse(m => { m.frustumCulled = false; }); stage.scene.add(g);
-  const bit = () => { work(5); if (!palm) setTimeout(bit, 24); }; setTimeout(bit, 400);
+  g.visible = false; g.userData.later = true; g.traverse(m => { m.frustumCulled = false; }); stage.scene.add(g);
+  const bit = () => { if (!flight.on) work(5); if (!palm) setTimeout(bit, 24); }; setTimeout(bit, 400);
   let show = 0, on = false, left = 0, held = 0, press = 0; const tip = new THREE.Vector3();
   stage.each.push((time, dt) => {
     if (on) { held += dt; if (left !== Infinity) { left -= dt; if (left <= 0) on = false; } }
     if (on || press < .3) show = mix(show, on ? 1 : 0, 1 - Math.pow(on ? .8 : .92, dt * 60)); g.visible = show > .02; if (!g.visible) { press = 0; return; }
     // one long squeeze, then small pumps for as long as it pours
     const want = on && held > .14 ? .64 + .36 * Math.cos((held - .42) * 8) : 0; press = mix(press, want, 1 - Math.pow(want > press ? .78 : .7, dt * 60)); for (const m of squeezed) m.morphTargetInfluences[0] = press;
-    const s = stage.size, p = peak(), away = 1 - show; tip.set(p.x + .05 * s, p.y + (.3 - press * .05 + away * 2.7) * s, p.z + .1 * s);
-    g.position.copy(tip); g.position.x += away * 1.5 * s; g.rotation.set(.1, 0, 3.02 - away * .5 + press * .035); g.scale.setScalar(s * .9);
+    const s = stage.size, p = peak(), away = 1 - show; tip.set(p.x + .05 * s, p.y + (gap - press * .05 + away * 2.7) * s, p.z + .1 * s);
+    g.position.copy(tip); g.position.x += away * 1.5 * s; g.rotation.set(.1, 0, tilt - away * .5 + press * .035); g.scale.setScalar(s * size());
   });
-  return { tip, get show() { return show; }, start(hex, seconds) { work(Infinity); body.color.copy(linear(hex)); if (!on) held = 0; on = true; left = seconds; }, stop() { on = false; } };
+  return { tip, group: g, finished, ready: false, get show() { return show; }, start(hex, seconds) { work(Infinity); body.color.copy(linear(hex)); if (!on) held = 0; on = true; left = seconds; }, stop() { on = false; } };
 }
 window.Bottle = { makeBottle };
 })();
